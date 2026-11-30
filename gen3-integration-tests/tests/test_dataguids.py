@@ -60,7 +60,7 @@ class TestDataGuids(object):
                 except requests.exceptions.RequestException as e:
                     logger.error(f"Request to {host} failed : {e}")
         else:
-            logger.error("No 'json' block found in manifest data")
+            raise Exception("No 'json' block found in manifest data")
 
     def test_resolve_prefixes(self, page: Page):
         """
