@@ -312,8 +312,12 @@ class TestGen3Embedding:
             guids_list = df["guid"].astype(str).tolist()
             response = self.gen3_embedding.embedding_bulk_retrieval(guids_list)
             assert (
-                int(response.json()["total_guids"]) == number_of_records
-            ), f"Expected {number_of_records} but got {response.json()["total_guids"]}"
+                response.status_code == 200
+            ), f"Expected status code 200 but got {response.status_code}"
+            assert (
+                len(response.json()["guids"]) == number_of_records
+            ), f"Expected {number_of_records} but got {len(response.json()["guids"])}"
+            logger.info(response.content)
         except Exception as e:
             raise Exception(f"Got exception: {e}")
         finally:
