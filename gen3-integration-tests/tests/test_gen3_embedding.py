@@ -318,8 +318,10 @@ class TestGen3Embedding:
                 len(response.json()["guids"]) == number_of_records
             ), f"Expected {number_of_records} but got {len(response.json()["guids"])}"
             # Decode one returned vector and verify it is in the tsv embedding column
+            item = next(iter(response.json()["guids"].values()))
             self.gen3_embedding.assert_vector_in_tsv(
-                next(iter(response.json()["guids"].values())), collection_name
+                self.gen3_embedding.decode_vector_base64(item["vector_base64"]),
+                collection_name,
             )
         except Exception as e:
             raise Exception(f"Got exception: {e}")
@@ -376,8 +378,14 @@ class TestGen3Embedding:
             assert (
                 len(response.json()["embeddings"]) == 5
             ), f"Expected 5 embeddings to be returned but got {len(response.json()["embeddings"])}"
+            # Verify the results are ordered with the best match first
+            values = [item["value"] for item in response.json()["embeddings"]]
+            assert all(
+                values[i] >= values[i + 1] for i in range(len(values) - 1)
+            ), f"Expected values to decrease as index increases but got {values}"
             self.gen3_embedding.assert_vector_in_tsv(
-                response.json()["embeddings"][0], collection_name
+                response.json()["embeddings"][0]["embedding"]["vector"],
+                collection_name,
             )
             # Search Embeddings in unknown collection
             response = self.gen3_embedding.search_unknown_collection(
@@ -391,8 +399,14 @@ class TestGen3Embedding:
             assert (
                 len(response.json()["embeddings"]) == 10
             ), f"Expected 10 embeddings to be returned but got {len(response.json()["embeddings"])}"
+            # Verify the results are ordered by ascending value
+            values = [item["value"] for item in response.json()["embeddings"]]
+            assert all(
+                values[i] <= values[i + 1] for i in range(len(values) - 1)
+            ), f"Expected values to increase as index increases but got {values}"
             self.gen3_embedding.assert_vector_in_tsv(
-                response.json()["embeddings"][0], collection_name
+                response.json()["embeddings"][0]["embedding"]["vector"],
+                collection_name,
             )
         except Exception as e:
             raise Exception(f"Got exception: {e}")

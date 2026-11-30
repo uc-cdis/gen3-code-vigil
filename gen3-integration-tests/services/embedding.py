@@ -319,14 +319,24 @@ class Embedding(object):
                     ]
                 )
 
-    def assert_vector_in_tsv(self, item, collection_name):
+    @staticmethod
+    def decode_vector_base64(encoded):
         """
-        Decode vector_base64 of a response item and verify it is present
-        in the embedding column of the collection's source tsv
+        Decode a vector_base64 string into a float32 numpy array
+        The service returns URL-safe base64 (uses - and _), possibly without padding
         """
-        returned_vector = np.frombuffer(
-            base64.b64decode(item["vector_base64"]), dtype=np.float32
-        )
+        encoded += "=" * (-len(encoded) % 4)
+        return np.frombuffer(base64.urlsafe_b64decode(encoded), dtype=np.float32)
+
+    def assert_vector_in_tsv(self, vector, collection_name):
+        """
+        Verify the vector is present in the embedding column of the
+        collection's source tsv
+        Inputs:
+            vector: list/array of floats
+            collection_name: name of the collection
+        """
+        returned_vector = np.asarray(vector, dtype=np.float32)
         source_df = pd.read_csv(
             TEST_DATA_PATH_OBJECT / "embedding" / f"{collection_name}.tsv",
             sep="\t",
@@ -339,7 +349,7 @@ class Embedding(object):
             )
             for embedding in source_df["embedding"]
         )
-        assert found, "Decoded vector not found in tsv embedding column"
+        assert found, "Vector not found in tsv embedding column"
 
     def embedding_bulk_retrieval(self, guid_list, user="main_account"):
         """
