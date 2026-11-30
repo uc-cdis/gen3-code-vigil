@@ -176,13 +176,13 @@ class TestGen3WorkflowService(TestGen3Workflow):
         user has access to, as returned by `/storage/setup`, and not other users' buckets.
         """
         user_buckets = {}
-        for user in (self.valid_user, self.other_valid_user):
+        for user in (VALID_USER, OTHER_VALID_USER):
             storage_config = WorkflowStorageConfig.from_dict(
                 self.gen3_workflow.setup_storage(user=user, expected_status=200)
             )
             user_buckets[user] = storage_config.bucket_name
         assert (
-            user_buckets[self.valid_user] != user_buckets[self.other_valid_user]
+            user_buckets[VALID_USER] != user_buckets[OTHER_VALID_USER]
         ), f"Expected each user to have their own bucket, got: {user_buckets}"
 
         for user, expected_bucket in user_buckets.items():
