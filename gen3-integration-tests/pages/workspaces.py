@@ -23,6 +23,10 @@ class WorkspacesPage(object):
         self.NB_RUN_CELL_BUTTON = '[data-jp-item-name="run"] button'
         self.NB_CELL_OUTPUT = ".jp-OutputArea-output"
 
+        self.UNAUTHORIZED_MSG = (
+            "//h1[contains(text(), 'You are not authorized to use this site.')]"
+        )
+
     def go_to(self, page: Page):
         """Goes to the workspaces page and checks if it has loaded correctly"""
         page.goto(self.BASE_URL)
