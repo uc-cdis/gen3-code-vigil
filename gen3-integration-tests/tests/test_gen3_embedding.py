@@ -317,7 +317,10 @@ class TestGen3Embedding:
             assert (
                 len(response.json()["guids"]) == number_of_records
             ), f"Expected {number_of_records} but got {len(response.json()["guids"])}"
-            logger.info(response.content)
+            # Decode one returned vector and verify it is in the tsv embedding column
+            self.gen3_embedding.assert_vector_in_tsv(
+                next(iter(response.json()["guids"].values())), collection_name
+            )
         except Exception as e:
             raise Exception(f"Got exception: {e}")
         finally:
@@ -369,9 +372,13 @@ class TestGen3Embedding:
                 top_k=5,
                 distance_metric="cosine_similarity",
             )
+            logger.info(response.json())
             assert (
                 len(response.json()["embeddings"]) == 5
             ), f"Expected 5 embeddings to be returned but got {len(response.json()["embeddings"])}"
+            self.gen3_embedding.assert_vector_in_tsv(
+                response.json()["embeddings"][0], collection_name
+            )
             # Search Embeddings in unknown collection
             response = self.gen3_embedding.search_unknown_collection(
                 embedding=self.gen3_embedding.get_random_embedding(
@@ -380,9 +387,13 @@ class TestGen3Embedding:
                 top_k=10,
                 distance_metric="inner_product",
             )
+            logger.info(response.json())
             assert (
                 len(response.json()["embeddings"]) == 10
             ), f"Expected 10 embeddings to be returned but got {len(response.json()["embeddings"])}"
+            self.gen3_embedding.assert_vector_in_tsv(
+                response.json()["embeddings"][0], collection_name
+            )
         except Exception as e:
             raise Exception(f"Got exception: {e}")
         finally:

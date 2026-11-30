@@ -1,3 +1,5 @@
+import ast
+import base64
 import csv
 import os
 import random
@@ -8,6 +10,7 @@ import uuid
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import pytest
 import requests
 from gen3.auth import Gen3Auth
@@ -315,6 +318,28 @@ class Embedding(object):
                         collection_name,
                     ]
                 )
+
+    def assert_vector_in_tsv(self, item, collection_name):
+        """
+        Decode vector_base64 of a response item and verify it is present
+        in the embedding column of the collection's source tsv
+        """
+        returned_vector = np.frombuffer(
+            base64.b64decode(item["vector_base64"]), dtype=np.float32
+        )
+        source_df = pd.read_csv(
+            TEST_DATA_PATH_OBJECT / "embedding" / f"{collection_name}.tsv",
+            sep="\t",
+        )
+        found = any(
+            np.allclose(
+                returned_vector,
+                np.array(ast.literal_eval(embedding), dtype=np.float32),
+                atol=1e-6,
+            )
+            for embedding in source_df["embedding"]
+        )
+        assert found, "Decoded vector not found in tsv embedding column"
 
     def embedding_bulk_retrieval(self, guid_list, user="main_account"):
         """
