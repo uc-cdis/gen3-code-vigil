@@ -170,6 +170,29 @@ class TestGen3WorkflowService(TestGen3Workflow):
         self.gen3_workflow.setup_storage(user=None, expected_status=401)
         self.gen3_workflow.setup_storage(user=INVALID_USER, expected_status=403)
 
+    def test_aws_s3_ls_only_lists_users_own_bucket(self):
+        """
+        Run `aws s3 ls` as each valid user: the response should only contain the one bucket the
+        user has access to, as returned by `/storage/setup`, and not other users' buckets.
+        """
+        user_buckets = {}
+        for user in (self.valid_user, self.other_valid_user):
+            storage_config = WorkflowStorageConfig.from_dict(
+                self.gen3_workflow.setup_storage(user=user, expected_status=200)
+            )
+            user_buckets[user] = storage_config.bucket_name
+        assert (
+            user_buckets[self.valid_user] != user_buckets[self.other_valid_user]
+        ), f"Expected each user to have their own bucket, got: {user_buckets}"
+
+        for user, expected_bucket in user_buckets.items():
+            buckets = self.gen3_workflow.list_buckets_with_aws_cli(
+                s3_storage_config=self.s3_storage_config, user=user
+            )
+            assert buckets == [
+                expected_bucket
+            ], f"Expected `aws s3 ls` for {user} to return only bucket '{expected_bucket}', but got {buckets}"
+
     def test_any_user_cannot_get_s3_file_with_unsigned_request(self):
         """Unsigned requests should receive 401 even if the user is authorized to get data."""
         self.gen3_workflow.get_bucket_object_with_unsigned_request(

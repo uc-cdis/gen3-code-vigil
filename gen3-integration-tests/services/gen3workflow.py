@@ -539,6 +539,51 @@ class Gen3Workflow:
         )
         return response.get("Contents", [])
 
+    def list_buckets_with_aws_cli(
+        self,
+        s3_storage_config: WorkflowStorageConfig,
+        user: str = "main_account",
+    ) -> list:
+        """
+        Runs `aws s3 ls` (i.e. ListBuckets) through the gen3-workflow `/s3` endpoint and returns
+        the names of the buckets in the response.
+
+        Why this exists: unlike the other S3 requests, gen3-workflow's `/s3` endpoint does not
+        relay the ListBuckets request to AWS (which would list every bucket in the account).
+        Instead, it returns a custom response that only contains the user's own bucket. We want
+        to test that this custom response is correctly formatted and parsed when the request is
+        made through the AWS CLI, which is what users run in practice.
+
+        Like the other `list` S3 action, this does not require DPoP.
+        """
+        with self.fence.get_token_and_gen3_url(
+            user, use_dpop=False, suffix=self.SERVICE_URL
+        ) as (access_token, url):
+            cmd = ["aws", "s3", "ls", "--endpoint-url", f"{url}/s3"]
+            env = {
+                **os.environ,
+                "AWS_ACCESS_KEY_ID": access_token,
+                "AWS_SECRET_ACCESS_KEY": "N/A",
+                "AWS_DEFAULT_REGION": s3_storage_config.bucket_region,
+                "AWS_SESSION_TOKEN": "",
+            }
+            logger.info(f"Running `{' '.join(cmd)}` for {user=}")
+            result = subprocess.run(
+                cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+            )
+
+        stdout = result.stdout.decode("utf-8")
+        stderr = result.stderr.decode("utf-8")
+        if result.returncode != 0:
+            _print_tes_apps_logs(with_arborist="403" in stderr)
+        assert (
+            result.returncode == 0
+        ), f"`aws s3 ls` failed with code {result.returncode}. Stdout: {stdout}. Stderr: {stderr}"
+        logger.info(f"`aws s3 ls` output:\n{stdout}")
+
+        # Each line looks like "2025-01-31 12:00:00 bucket-name"
+        return [line.split()[-1] for line in stdout.splitlines() if line.strip()]
+
     def put_bucket_object_with_boto3(
         self,
         content: str,
