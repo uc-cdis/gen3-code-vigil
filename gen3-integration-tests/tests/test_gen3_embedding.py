@@ -374,7 +374,6 @@ class TestGen3Embedding:
                 top_k=5,
                 distance_metric="cosine_similarity",
             )
-            logger.info(response.json())
             assert (
                 len(response.json()["embeddings"]) == 5
             ), f"Expected 5 embeddings to be returned but got {len(response.json()["embeddings"])}"
@@ -395,7 +394,6 @@ class TestGen3Embedding:
                 top_k=10,
                 distance_metric="inner_product",
             )
-            logger.info(response.json())
             assert (
                 len(response.json()["embeddings"]) == 10
             ), f"Expected 10 embeddings to be returned but got {len(response.json()["embeddings"])}"
