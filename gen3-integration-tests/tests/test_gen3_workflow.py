@@ -179,19 +179,20 @@ class TestGen3WorkflowService(TestGen3Workflow):
         Run `aws s3 ls` as each valid user: the response should only contain the one bucket the
         user has access to, as returned by `/storage/setup`, and not other users' buckets.
         """
-        user_buckets = {}
+        storage_configs = {}
         for user in (VALID_USER, OTHER_VALID_USER):
-            storage_config = WorkflowStorageConfig.from_dict(
+            storage_configs[user] = WorkflowStorageConfig.from_dict(
                 self.gen3_workflow.setup_storage(user=user, expected_status=200)
             )
-            user_buckets[user] = storage_config.bucket_name
         assert (
-            user_buckets[VALID_USER] != user_buckets[OTHER_VALID_USER]
-        ), f"Expected each user to have their own bucket, got: {user_buckets}"
+            storage_configs[VALID_USER].bucket_name
+            != storage_configs[OTHER_VALID_USER].bucket_name
+        ), f"Expected each user to have their own bucket, got: {storage_configs}"
 
-        for user, expected_bucket in user_buckets.items():
+        for user, storage_config in storage_configs.items():
+            expected_bucket = storage_config.bucket_name
             buckets = self.gen3_workflow.list_buckets_with_aws_cli(
-                s3_storage_config=self.s3_storage_config, user=user
+                bucket_region=storage_config.bucket_region, user=user
             )
             assert buckets == [
                 expected_bucket

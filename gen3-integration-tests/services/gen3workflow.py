@@ -541,7 +541,7 @@ class Gen3Workflow:
 
     def list_buckets_with_aws_cli(
         self,
-        s3_storage_config: WorkflowStorageConfig,
+        bucket_region: str,
         user: str = "main_account",
     ) -> list:
         """
@@ -564,7 +564,7 @@ class Gen3Workflow:
                 **os.environ,
                 "AWS_ACCESS_KEY_ID": access_token,
                 "AWS_SECRET_ACCESS_KEY": "N/A",
-                "AWS_DEFAULT_REGION": s3_storage_config.bucket_region,
+                "AWS_DEFAULT_REGION": bucket_region,
                 "AWS_SESSION_TOKEN": "",
             }
             logger.info(f"Running `{' '.join(cmd)}` for {user=}")
