@@ -205,6 +205,26 @@ echo ""
 EXIT_CODE=0
 bundle exec inferno execute_script --allow-commands "$EXECUTION_YAML_OUT" || EXIT_CODE=$?
 
+# Inferno exits 3 when its built-in comparison finds differences (including message
+# content, not just pass/fail). Treat exit 3 as "script ran to completion" and
+# re-evaluate using our own result-only comparison below.
+_INFERNO_SCRIPT_OK=true
+if [ "$EXIT_CODE" -ne 0 ] && [ "$EXIT_CODE" -ne 3 ]; then
+  _INFERNO_SCRIPT_OK=false
+fi
+
+echo ""
+if [ "$_INFERNO_SCRIPT_OK" = "true" ]; then
+  echo "✓ Inferno execution script completed."
+else
+  echo "✗ Inferno execution script failed (exit code $EXIT_CODE)."
+  echo "  Inferno server log: $INFERNO_LOG"
+  echo "  --- last 50 lines of $INFERNO_LOG ---"
+  tail -n 50 "$INFERNO_LOG" 2>/dev/null || true
+  echo "  --- end of log tail ---"
+  exit "$EXIT_CODE"
+fi
+
 # When no expected results file exists, Inferno writes the full results dump (inputs,
 # requests, messages, OAuth tokens — several MB). The comparison only uses the runnable
 # id and result, so strip everything else to keep the committed baseline small and free
@@ -219,15 +239,46 @@ if [ -f "$INFERNO_EXPECTED_RESULTS_FILE" ] && jq -e \
   info "Trimmed expected results file to runnable ids and results: $INFERNO_EXPECTED_RESULTS_FILE"
 fi
 
-echo ""
-if [ "$EXIT_CODE" -eq 0 ]; then
-  echo "✓ Inferno execution script completed successfully."
-else
-  echo "✗ Inferno execution script failed (exit code $EXIT_CODE)."
-  echo "  Inferno server log: $INFERNO_LOG"
-  echo "  --- last 50 lines of $INFERNO_LOG ---"
-  tail -n 50 "$INFERNO_LOG" 2>/dev/null || true
-  echo "  --- end of log tail ---"
+# Result-only comparison: compare the actual_results file Inferno wrote against the
+# baseline. This ignores message content so URLs and client IDs in messages don't
+# cause false failures.
+EXIT_CODE=0
+if [ -f "$INFERNO_EXPECTED_RESULTS_FILE" ]; then
+  _DIR="$(dirname "$INFERNO_EXPECTED_RESULTS_FILE")"
+  _STEM="$(basename "$INFERNO_EXPECTED_RESULTS_FILE" _expected.json)"
+  _ACTUAL_RESULTS="$(ls -t "${_DIR}/${_STEM}_actual_results_"*.json 2>/dev/null | head -1 || true)"
+
+  if [ -z "$_ACTUAL_RESULTS" ]; then
+    echo "✗ No actual_results file found — Inferno may not have written results."
+    exit 1
+  fi
+
+  echo "Checking results for session"
+  echo "  Actual:   $(basename "$_ACTUAL_RESULTS")"
+  echo "  Baseline: $(basename "$INFERNO_EXPECTED_RESULTS_FILE")"
+  python3 -c "
+import json, sys
+actual   = json.load(open(sys.argv[1]))
+expected = json.load(open(sys.argv[2]))
+def k(e): return e.get('test_id') or e.get('test_group_id') or e.get('test_suite_id')
+act = {k(r): r['result'] for r in actual   if k(r)}
+exp = {k(r): r['result'] for r in expected if k(r)}
+regs = [(i, exp[i], act.get(i, 'MISSING')) for i in exp if act.get(i) != exp[i]]
+if regs:
+    for i, e, a in sorted(regs):
+        print(f'  REGRESSION: {a} (expected {e})  {i}')
+    print(f'  Actual results matched expected results? false ({len(regs)} regression(s))')
+    sys.exit(3)
+print('  Actual results matched expected results? true')
+" "$_ACTUAL_RESULTS" "$INFERNO_EXPECTED_RESULTS_FILE" || EXIT_CODE=$?
+
+  if [ "$EXIT_CODE" -eq 0 ]; then
+    echo "✓ All results match baseline."
+  else
+    echo "✗ Results differ from baseline (exit code $EXIT_CODE)."
+    echo "  Inferno server log: $INFERNO_LOG"
+    echo "  Actual results: $_ACTUAL_RESULTS"
+  fi
 fi
 
 exit "$EXIT_CODE"
