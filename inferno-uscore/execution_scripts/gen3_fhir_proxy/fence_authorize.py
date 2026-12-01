@@ -59,7 +59,7 @@ def _request(url, method="GET", form_data=None, cookies=None):
     print(f"[fence_authorize]   → {resp.status}")
 
     new_cookies = dict(cookies or {})
-    for set_cookie in resp.getheaders("Set-Cookie"):
+    for _, set_cookie in [h for h in resp.getheaders() if h[0].lower() == "set-cookie"]:
         name_value = set_cookie.split(";")[0].strip()
         if "=" in name_value:
             k, v = name_value.split("=", 1)
