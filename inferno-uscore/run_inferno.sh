@@ -156,15 +156,17 @@ if [ "$MANAGE_SERVICES" = "true" ]; then
   # The HL7 FHIR Validator (Java/Spring, port 8880) takes several minutes to load IGs.
   # Tests that require validation will error immediately if the validator isn't ready,
   # so we wait here before starting the web server or running migrations.
-  info "Waiting for HL7 FHIR Validator (port 8880) — this can take 3-8 minutes..."
+  # nginx (port 8880) proxies /hl7validatorapi/ → hl7_validator_service:3500.
+  # The Java validator takes time to load IGs; we must wait before starting execute_script
+  # or early validation tests will fail with ECONNREFUSED and result=error.
+  info "Waiting for HL7 FHIR Validator at http://localhost:8880/hl7validatorapi/ ..."
   for i in $(seq 1 150); do
-    if curl -sf --max-time 3 "http://localhost:8880/igs" >/dev/null 2>&1; then
+    if curl -sf --max-time 3 "http://localhost:8880/hl7validatorapi/" >/dev/null 2>&1; then
       info "HL7 Validator is ready (after $((i * 2))s)."
       break
     fi
     if [ "$i" -eq 150 ]; then
-      echo "WARNING: HL7 Validator did not respond at localhost:8880 after 300s." \
-           "Validation tests may fail with execution errors." >&2
+      echo "WARNING: HL7 Validator did not respond after 300s. Validation tests may error." >&2
       break
     fi
     sleep 2
