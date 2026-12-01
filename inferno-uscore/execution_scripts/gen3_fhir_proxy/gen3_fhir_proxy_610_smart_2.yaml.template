@@ -16,9 +16,9 @@ sessions:
       smart_app_launch_version: smart_app_launch_2
 
 comparison_config:
-  # Path to the expected results file. Set by run_inferno.sh to a stable repo path so
-  # the baseline survives reboots. The comparison checks only result (pass/fail/skip) —
-  # not message content — so client IDs and URLs in messages do not cause drift.
+  # Path to the expected results file. Inferno uses this to write the actual_results
+  # artifact alongside it. run_inferno.sh does the authoritative pass/fail comparison
+  # (result-only, ignoring message differences) and overrides Inferno's exit code.
   expected_results_file: ${INFERNO_EXPECTED_RESULTS_FILE}
   normalized_strings:
     - replacement: <GEN3_FHIR_PROXY_URL>
