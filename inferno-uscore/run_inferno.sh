@@ -153,6 +153,23 @@ if [ "$MANAGE_SERVICES" = "true" ]; then
     sleep 2
   done
 
+  # The HL7 FHIR Validator (Java/Spring, port 8880) takes several minutes to load IGs.
+  # Tests that require validation will error immediately if the validator isn't ready,
+  # so we wait here before starting the web server or running migrations.
+  info "Waiting for HL7 FHIR Validator (port 8880) — this can take 3-8 minutes..."
+  for i in $(seq 1 150); do
+    if curl -sf --max-time 3 "http://localhost:8880/igs" >/dev/null 2>&1; then
+      info "HL7 Validator is ready (after $((i * 2))s)."
+      break
+    fi
+    if [ "$i" -eq 150 ]; then
+      echo "WARNING: HL7 Validator did not respond at localhost:8880 after 300s." \
+           "Validation tests may fail with execution errors." >&2
+      break
+    fi
+    sleep 2
+  done
+
   log "5 Run database migrations"
   bundle exec inferno migrate
 fi
