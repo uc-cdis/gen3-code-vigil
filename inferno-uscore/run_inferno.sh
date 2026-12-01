@@ -258,18 +258,23 @@ if [ -f "$INFERNO_EXPECTED_RESULTS_FILE" ]; then
   echo "  Baseline: $(basename "$INFERNO_EXPECTED_RESULTS_FILE")"
   python3 -c "
 import json, sys
+from collections import Counter
 actual   = json.load(open(sys.argv[1]))
 expected = json.load(open(sys.argv[2]))
 def k(e): return e.get('test_id') or e.get('test_group_id') or e.get('test_suite_id')
 act = {k(r): r['result'] for r in actual   if k(r)}
 exp = {k(r): r['result'] for r in expected if k(r)}
+# Baseline summary (leaf tests only, to match the counts users expect)
+leaf_counts = Counter(r['result'] for r in expected if 'test_id' in r)
+summary = ', '.join(f\"{leaf_counts[s]} {s}\" for s in ('pass','fail','skip') if s in leaf_counts)
 regs = [(i, exp[i], act.get(i, 'MISSING')) for i in exp if act.get(i) != exp[i]]
 if regs:
     for i, e, a in sorted(regs):
         print(f'  REGRESSION: {a} (expected {e})  {i}')
     print(f'  Actual results matched expected results? false ({len(regs)} regression(s))')
     sys.exit(3)
-print('  Actual results matched expected results? true')
+print(f'  Actual results matched expected results? true')
+print(f'  Baseline: {summary}')
 " "$_ACTUAL_RESULTS" "$INFERNO_EXPECTED_RESULTS_FILE" || EXIT_CODE=$?
 
   if [ "$EXIT_CODE" -eq 0 ]; then
