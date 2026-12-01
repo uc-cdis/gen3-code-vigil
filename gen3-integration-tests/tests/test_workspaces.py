@@ -10,6 +10,7 @@ from pages.login import LoginPage
 from pages.workspaces import WorkspacesPage
 from playwright.sync_api import expect
 from utils import logger
+from utils.test_execution import screenshot
 
 
 @pytest.fixture()
@@ -87,10 +88,12 @@ class TestWorkspacesPage:
         page_setup.goto(workspaces_page.BASE_URL)
         # Verify WorkspaceRequestAccess page is loaded
         page_setup.wait_for_load_state("load")
+        screenshot(page_setup, "WorkspaceRequestAccess")
         current_url = page_setup.url
         assert (
             "WorkspaceRequestAccess" in current_url
         ), f"Current URL after logging in: {current_url}"
         # Verify unauthorized message is displayed on page
+        screenshot(page_setup, "UnauthorizedMsg")
         unauthorized_msg = page_setup.locator(workspaces_page.UNAUTHORIZED_MSG)
         expect(unauthorized_msg).to_be_visible(timeout=5000)
