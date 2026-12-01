@@ -15,9 +15,10 @@ permissions:
 jobs:
   integration_tests:
     name: Integration tests
-    uses: uc-cdis/.github/.github/workflows/integration_tests.yaml@chore/test_gen3_embedding
+    uses: uc-cdis/.github/.github/workflows/integration_tests.yaml@chore/test_gen3_embedding # Revert before merging
     with:
       WORKING_DIR: gen3-integration-tests
+      HELM_BRANCH: feat/gen3-embeddings # Revert before merging
     secrets:
       CI_TEST_ORCID_USERID: ${{ secrets.CI_TEST_ORCID_USERID }}
       CI_TEST_ORCID_PASSWORD: ${{ secrets.CI_TEST_ORCID_PASSWORD }}
