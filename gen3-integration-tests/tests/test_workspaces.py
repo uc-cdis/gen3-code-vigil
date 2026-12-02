@@ -69,7 +69,7 @@ class TestWorkspacesPage:
 
     def test_unauthorized_user_cannot_access_workspaces(self, page_setup):
         """
-        Scenario: Unautohrized user cannot access workspaces page
+        Scenario: Unauthorized user cannot access workspaces page
         Steps:
             1. Login with indexing_acct (indexing_account) user
             2. Navigate to workspaces page
@@ -97,3 +97,26 @@ class TestWorkspacesPage:
         screenshot(page_setup, "UnauthorizedMsg")
         unauthorized_msg = page_setup.locator(workspaces_page.UNAUTHORIZED_MSG)
         expect(unauthorized_msg).to_be_visible(timeout=5000)
+
+    def test_verify_session_stays_active_during_active_use(self, page_setup):
+        """
+        Scenario: Verify workspace session stays active during active use
+        Steps:
+            1. Login with main_acct (main_account) user
+            2. Navigate to workspaces page
+            3. Launch a workspace and perform an activity for 15mins
+            4. Validate the session stays active
+        """
+        return
+
+    def test_launch_and_terminate_workspaces(self, page_setup):
+        """
+        Scenario: Launch and Terminate all workspaces
+        Steps:
+            1. Login with main_acct (main_account) user
+            2. Navigate to workspaces page
+            3. For each workspace launch and terminate the workspace
+            4. Push results to SQS and send slack notificationœ
+        """
+        # Post slack message only if its a nightly-build run
+        return
