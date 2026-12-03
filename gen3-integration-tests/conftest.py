@@ -10,7 +10,6 @@ import pytest
 
 # Using dotenv to simplify setting up env vars locally
 from dotenv import load_dotenv
-from gen3_ci.scripts.prepare_ci_environment import generate_api_keys_for_test_users
 from utils import TEST_DATA_PATH_OBJECT
 from utils import gen3_admin_tasks as gat
 from utils import logger
@@ -25,6 +24,15 @@ requires_google_bucket_marker_present = False
 collect_ignore = ["test_setup.py", "gen3_admin_tasks.py"]
 failed_test_suites = []
 test_results = {}
+_sqs = None
+
+
+def _get_sqs():
+    """Create the SQS client lazily, once per process."""
+    global _sqs
+    if _sqs is None:
+        _sqs = boto3.client("sqs", region_name="us-east-1")
+    return _sqs
 
 
 class XDistCustomPlugin:
@@ -99,12 +107,29 @@ def get_fence_clients():
     setup.get_rotated_client_id_secret()
 
 
-def pytest_configure(config):
-    # generate api keys for test users for the ci env
-    if not os.getenv("RUNNING_LOCAL"):
-        result = generate_api_keys_for_test_users()
-        assert result.lower() == "success"
+def _from_controller_or_cluster(cluster_info, key, lookup):
+    """Use the value the xdist controller passed to this worker, else query the cluster."""
+    return cluster_info[key] if cluster_info else lookup()
 
+
+def pytest_configure_node(node):
+    """
+    Runs on the xdist controller (not on workers), once for each worker it is about to
+    start. Copies the cluster lookups the controller already did into
+    `node.workerinput`, so workers don't repeat the same kubectl calls. Values must be
+    plain serializable data.
+    """
+    node.workerinput["cluster_info"] = {
+        "deployed_services": pytest.deployed_services,
+        "enabled_sower_jobs": pytest.enabled_sower_jobs,
+        "use_agg_mdg_flag": pytest.use_agg_mdg_flag,
+        "indexs3client_job_deployed": pytest.indexs3client_job_deployed,
+        "google_enabled": pytest.google_enabled,
+        "is_register_user_enabled": pytest.is_register_user_enabled,
+    }
+
+
+def pytest_configure(config):
     # Compute hostname and namespace
     pytest.hostname = os.getenv("HOSTNAME")
     pytest.namespace = os.getenv("NAMESPACE")
@@ -123,8 +148,14 @@ def pytest_configure(config):
     # Accounts used for testing
     pytest.users = setup.get_users()
 
+    # Cluster lookups are done once by the xdist controller and passed to the workers
+    # (see `pytest_configure_node`). Without xdist, or on the controller, they're queried here.
+    cluster_info = getattr(config, "workerinput", {}).get("cluster_info")
+
     # List of services deployed
-    pytest.deployed_services = gat.get_list_of_services_deployed()
+    pytest.deployed_services = _from_controller_or_cluster(
+        cluster_info, "deployed_services", gat.get_list_of_services_deployed
+    )
     # Generate api key and auth headers
     pytest.api_keys = {}
     if "fence" in pytest.deployed_services:
@@ -158,17 +189,29 @@ def pytest_configure(config):
         pytest.root_url_portal = pytest.root_url
 
     # List of sower jobs enabled
-    pytest.enabled_sower_jobs = gat.get_enabled_sower_jobs()
+    pytest.enabled_sower_jobs = _from_controller_or_cluster(
+        cluster_info, "enabled_sower_jobs", gat.get_enabled_sower_jobs
+    )
     # # Is Flag enabled for USE_AGG_MDS
-    pytest.use_agg_mdg_flag = gat.is_agg_mds_enabled()
+    pytest.use_agg_mdg_flag = _from_controller_or_cluster(
+        cluster_info, "use_agg_mdg_flag", gat.is_agg_mds_enabled
+    )
     # Is indexs3client job deployed
-    pytest.indexs3client_job_deployed = gat.check_indexs3client_job_deployed()
+    pytest.indexs3client_job_deployed = _from_controller_or_cluster(
+        cluster_info, "indexs3client_job_deployed", gat.check_indexs3client_job_deployed
+    )
     # Google tests dont run on local
-    pytest.google_enabled = (
-        gat.is_google_enabled() if not os.getenv("RUNNING_LOCAL") else False
+    pytest.google_enabled = _from_controller_or_cluster(
+        cluster_info,
+        "google_enabled",
+        lambda: gat.is_google_enabled() if not os.getenv("RUNNING_LOCAL") else False,
     )
     # Is REGISTER_USERS_ON enabled
-    pytest.is_register_user_enabled = gat.is_register_user_enabled(pytest.namespace)
+    pytest.is_register_user_enabled = _from_controller_or_cluster(
+        cluster_info,
+        "is_register_user_enabled",
+        lambda: gat.is_register_user_enabled(pytest.namespace),
+    )
     # Flag for identifying if root_url_portal is for frontend or not
     pytest.frontend_url = gat.is_frontend_url()
     if pytest.frontend_url:
@@ -221,11 +264,10 @@ def pytest_runtest_logreport(report):
             failed_test_suites.append(test_nodeid.split("::")[1])
         # Add data to the queue
         try:
-            sqs = boto3.client("sqs")
             queue_url = (
                 "https://sqs.us-east-1.amazonaws.com/707767160287/ci-metrics-sqs"
             )
-            response = sqs.send_message(
+            response = _get_sqs().send_message(
                 QueueUrl=queue_url, MessageBody=json.dumps(message)
             )
             logger.info(f"[SQS MESSAGE SENT] MessageId: {response['MessageId']}")

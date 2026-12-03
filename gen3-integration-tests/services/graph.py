@@ -177,8 +177,8 @@ class GraphDataTools:
                 continue
             try:
                 node_name, node_category = line.split("\t")
-            except:
-                print(f"Cannot parse 'DataImportOrderPath.txt' line: '{line}'")
+            except ValueError:
+                logger.error(f"Cannot parse 'DataImportOrderPath.txt' line: '{line}'")
                 raise
             if node_name in ["program", "project"]:
                 continue  # program and project are created separately
@@ -540,8 +540,8 @@ class GraphDataTools:
                     and Version(peregrine_version) < Version(min_monthly_release)
                 ):
                     # Legacy endpoint
-                    url = "{pytest.root_url}/coremetadata/"
-            except:
+                    url = f"{pytest.root_url}/coremetadata/"
+            except Exception:
                 logger.error(
                     "Can't parse or compare the peregrine version: don't user legacy url"
                 )
