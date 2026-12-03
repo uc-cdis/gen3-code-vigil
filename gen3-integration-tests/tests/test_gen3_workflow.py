@@ -172,8 +172,8 @@ class TestGen3WorkflowService(TestGen3Workflow):
         self.gen3_workflow.setup_storage(user=INVALID_USER, expected_status=403)
 
     @pytest.mark.skipif(
-        gat.service_version_lower_than("gen3-workflow", "2026.12", "1.3.1"),
-        reason="gen3-workflow version is 1.3.0/2026.11 or lower and is not designed to pass this test",
+        gat.service_version_lower_than("gen3-workflow", "2027.01", "1.3.1"),
+        reason="gen3-workflow version is 1.3.0/2026.12 or lower and is not designed to pass this test",
     )
     def test_aws_s3_ls_only_lists_users_own_bucket(self):
         """
