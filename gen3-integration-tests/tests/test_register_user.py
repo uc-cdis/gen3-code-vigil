@@ -30,7 +30,7 @@ class TestRegisterUser:
         cls.login_page = LoginPage()
         cls.user_register = UserRegister()
         cls.exploration = ExplorationPage()
-        cls.register_user_enabled = gat.is_register_user_enabled(pytest.namespace)
+        cls.register_user_enabled = pytest.is_register_user_enabled
 
         # Add new user to pytest.users
         pytest.users["register_user"] = "register-user@example.org"

@@ -43,10 +43,7 @@ nextflowpy = ">=0.13.1" # see https://github.com/goodwright/nextflow.py/issues/1
 # Expected 96 from C header, got 88 from PyObject
 # This is caused by a tertiary dependency conflict between newer versions of NumPy, Pandas, and Gen3.
 # numpy = "<2"
-langchain = "^1.2.10"
-langchain-ollama = "^1.0.1"
 langchain-mcp-adapters = "^0.2.1"
-langchain-core = "^1.2.14"
 packaging = "^26.2"
 
 [tool.poetry.group.dev.dependencies]
@@ -59,7 +56,7 @@ build-backend = "poetry.core.masonry.api"
 [tool.pytest.ini_options]
 testpaths = ["tests/"]
 python_files = ["test_*.py"]
-addopts = "--log-cli-level=ERROR -ra -q"
+addopts = "--log-cli-level=ERROR -ra -q --strict-markers"
 # Global per-test cap; 'thread' method can interrupt tests blocked inside Playwright greenlets
 timeout = 300
 timeout_method = "thread"

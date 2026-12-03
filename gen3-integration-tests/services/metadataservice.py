@@ -12,7 +12,7 @@ class MetadataService(object):
         self.BASE_URL = f"{pytest.root_url}/mds"
         self.AGG_MDS_ENDPOINT = f"{self.BASE_URL}/aggregate/metadata"
 
-    @retry(times=3, delay=20, exceptions=(AssertionError))
+    @retry(times=6, delay=10, exceptions=(AssertionError))
     def get_metadata(self, study_id, user="main_account"):
         """Get mds record for the study id specified"""
         auth = Gen3Auth(refresh_token=pytest.api_keys[user], endpoint=pytest.root_url)
@@ -23,7 +23,7 @@ class MetadataService(object):
         except Exception as e:
             raise Exception(f"Unable to get metadata, exception: {e}")
 
-    @retry(times=8, delay=30, exceptions=(AssertionError))
+    @retry(times=24, delay=10, exceptions=(AssertionError))
     def get_aggregate_metadata(self, study_id, user="main_account"):
         """Get aggregate mds record for the study id specified"""
         res = requests.get(
@@ -69,7 +69,7 @@ class MetadataService(object):
         except Exception as e:
             raise Exception(f"Unable to update metadata, exception: {e}")
 
-    @retry(times=1, delay=30, exceptions=(AssertionError))
+    @retry(times=3, delay=10, exceptions=(AssertionError))
     def delete_metadata(self, study_id, user="main_account"):
         """
         Delete study metadata record.
@@ -86,7 +86,7 @@ class MetadataService(object):
         except Exception as e:
             raise Exception(f"Unable to delete metadata, exception: {e}")
 
-    @retry(times=1, delay=30, exceptions=(AssertionError))
+    @retry(times=3, delay=10, exceptions=(AssertionError))
     def delete_metadata_object(self, study_id, user="main_account"):
         """
         Delete study metadata record and indexd record
