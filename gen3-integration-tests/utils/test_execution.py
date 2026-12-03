@@ -1,14 +1,17 @@
 import allure
 from allure_commons.types import AttachmentType
-from utils.misc import retry
+from utils.misc import logger, retry
 
 
 def screenshot(page, file_name):
-    allure.attach(
-        page.screenshot(timeout=30000, full_page=True),
-        name=file_name,
-        attachment_type=AttachmentType.PNG,
-    )
+    try:
+        allure.attach(
+            page.screenshot(timeout=10000),
+            name=file_name,
+            attachment_type=AttachmentType.PNG,
+        )
+    except Exception as e:
+        logger.warning(f"Screenshot '{file_name}' failed: {e}")
 
 
 @retry(6, 10, exceptions=(AssertionError))
