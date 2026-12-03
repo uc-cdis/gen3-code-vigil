@@ -99,7 +99,7 @@ class Fence(object):
             return json.loads(response)
         return response
 
-    @retry(times=3, delay=10, exceptions=(AssertionError, Gen3AuthError))
+    @retry(times=6, delay=10, exceptions=(AssertionError, Gen3AuthError))
     def create_bulk_signed_urls(
         self, guids, user=None, expected_status=200, access_token=None
     ):
