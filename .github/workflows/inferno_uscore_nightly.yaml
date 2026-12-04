@@ -17,7 +17,7 @@ name: Inferno US Core Nightly
 
 on:
   schedule:
-    - cron: '0 6 * * *'   # 00:00 CT / 06:00 UTC nightly
+    - cron: '0 6 * * 1-5'   # Mon-Fri 00:00 CT / 06:00 UTC
   workflow_dispatch:
     inputs:
       inferno_ref:
@@ -40,7 +40,7 @@ jobs:
   inferno_uscore:
     name: Inferno US Core 6.1.0 (gen3-fhir-proxy @ qa-fhir)
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 130
 
     steps:
       # ── Checkout ─────────────────────────────────────────────────────────
@@ -84,3 +84,11 @@ jobs:
           INFERNO_GRANULAR1_CLIENT_ID: ${{ secrets.QA_FHIR_INFERNO_GRANULAR1_CLIENT_ID }}
           INFERNO_GRANULAR2_CLIENT_ID: ${{ secrets.QA_FHIR_INFERNO_GRANULAR2_CLIENT_ID }}
         run: pytest inferno-uscore/tests/ -v --timeout=7200
+
+      - name: Upload Inferno results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inferno-results-${{ github.run_id }}
+          path: us-core-test-kit/data/
+          retention-days: 90

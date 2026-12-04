@@ -130,6 +130,25 @@ def inferno_url(client_ids) -> str:  # noqa: F811
             pytest.fail("Redis did not become ready within 60s")
         time.sleep(2)
 
+    # Wait for HL7 FHIR Validator (Java/Spring, proxied via nginx at :8880).
+    # Takes several minutes to load IGs; validation tests will error immediately
+    # if it isn't ready when the suite starts.
+    hl7_url = "http://localhost:8880/hl7validatorapi/"
+    for i in range(150):
+        try:
+            r = httpx.get(hl7_url, timeout=3)
+            if r.status_code < 500:
+                break
+        except Exception:
+            pass
+        if i == 149:
+            print(
+                f"WARNING: HL7 Validator did not respond after 300s — "
+                "validation tests may error"
+            )
+            break
+        time.sleep(2)
+
     subprocess.run(
         ["bundle", "exec", "inferno", "migrate"], cwd=_US_CORE_DIR, check=True
     )
