@@ -180,11 +180,13 @@ def modify_env_for_test_repo_pr(namespace):
 
 @retry(times=10, delay=30, exceptions=(Exception))
 def generate_api_keys_for_test_users():
+    # Strip any port (e.g. "localhost:8000" -> "localhost")
+    hostname = os.getenv("HOSTNAME", "").split(":")[0]
     cmd = [
         (HELM_SCRIPTS_PATH_OBJECT / "generate_api_keys.sh"),
         (TEST_DATA_PATH_OBJECT / "test_setup" / "users.csv"),
         os.getenv("HOSTNAME_PROTOCOL"),
-        os.getenv("HOSTNAME"),
+        hostname,
         os.getenv("NAMESPACE"),
     ]
     result = subprocess.run(
