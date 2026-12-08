@@ -338,10 +338,10 @@ elif [ "$setup_type" == "manifest-env-setup" ]; then
     fi
 
     # This is to make sure any changes for ci/default are run with portal for now
-    if [[ $SOURCE_CONFIG == "ci/default" ]]; then
-      echo "Current change is in ci/default, removing frontend-framework config"
-      yq eval "del(.frontend-framework)" -i $ci_default_manifest_values_yaml
-    fi
+    # if [[ $SOURCE_CONFIG == "ci/default" ]]; then
+    #   echo "Current change is in ci/default, removing frontend-framework config"
+    #   yq eval "del(.frontend-framework)" -i $ci_default_manifest_values_yaml
+    # fi
 
     # # To handle ohif-viewer APP_CONFIG for dicom-server and enable dicom-server
     # # TODO: Remove once dicom-server is removed from midrc prod
