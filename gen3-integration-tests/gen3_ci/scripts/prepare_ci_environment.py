@@ -271,7 +271,3 @@ def prepare_ci_environment(namespace):
 if __name__ == "__main__":
     result = prepare_ci_environment(os.getenv("NAMESPACE"))
     logger.info(f"Result: {result}")
-    # `result` is None when the run is skipped (e.g. manifest PR with nothing testable)
-    if result and result.lower() == "success":
-        result = generate_api_keys_for_test_users()
-        assert result.lower() == "success"
