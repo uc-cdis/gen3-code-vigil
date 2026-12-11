@@ -222,6 +222,7 @@ class LoginPage(object):
         ras_signin_button.click()
         screenshot(page, "RASAfterLogging")
         page.wait_for_load_state("load")
+        time.sleep(10)
         # Handle "Yes, I authorize." button
         authorize_button = page.locator(self.RAS_ACCEPT_AUTHORIZATION_BUTTON)
         if authorize_button.count() > 0:
