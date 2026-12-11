@@ -33,6 +33,7 @@ import zipfile
 
 import jwt
 import pytest
+import utils.gen3_admin_tasks as gat
 from boto3.s3.transfer import TransferConfig
 from dateutil import parser
 from services.gen3workflow import (
@@ -169,6 +170,34 @@ class TestGen3WorkflowService(TestGen3Workflow):
         """Test GET /storage/setup without an access token or with an unauthorized token."""
         self.gen3_workflow.setup_storage(user=None, expected_status=401)
         self.gen3_workflow.setup_storage(user=INVALID_USER, expected_status=403)
+
+    @pytest.mark.skipif(
+        gat.service_version_lower_than("gen3-workflow", "2027.01", "1.3.1"),
+        reason="gen3-workflow version is 1.3.0/2026.12 or lower and is not designed to pass this test",
+    )
+    def test_aws_s3_ls_only_lists_users_own_bucket(self):
+        """
+        Run `aws s3 ls` as each valid user: the response should only contain the one bucket the
+        user has access to, as returned by `/storage/setup`, and not other users' buckets.
+        """
+        storage_configs = {}
+        for user in (VALID_USER, OTHER_VALID_USER):
+            storage_configs[user] = WorkflowStorageConfig.from_dict(
+                self.gen3_workflow.setup_storage(user=user, expected_status=200)
+            )
+        assert (
+            storage_configs[VALID_USER].bucket_name
+            != storage_configs[OTHER_VALID_USER].bucket_name
+        ), f"Expected each user to have their own bucket, got: {storage_configs}"
+
+        for user, storage_config in storage_configs.items():
+            expected_bucket = storage_config.bucket_name
+            buckets = self.gen3_workflow.list_buckets_with_aws_cli(
+                bucket_region=storage_config.bucket_region, user=user
+            )
+            assert buckets == [
+                expected_bucket
+            ], f"Expected `aws s3 ls` for {user} to return only bucket '{expected_bucket}', but got {buckets}"
 
     def test_any_user_cannot_get_s3_file_with_unsigned_request(self):
         """Unsigned requests should receive 401 even if the user is authorized to get data."""
@@ -615,7 +644,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
                     {
                         "image": "quay.io/curl/curl:latest",
                         "command": [
-                            f"curl http://arborist-service.{pytest.namespace}/user --connect-timeout 3s"
+                            f"curl http://arborist-service.{pytest.namespace}/user --connect-timeout 3"
                         ],
                     }
                 ],
@@ -637,8 +666,10 @@ class TestGen3WorkflowTES(TestGen3Workflow):
         ), f"Expected task state to be 'EXECUTOR_ERROR', but got: {task_info.get('state')}"
         executor_log = get_executor_log(task_info)
         stdout = executor_log["stdout"].strip()
+        # Error 28 is curl's timeout error. The message after it differs between
+        # curl versions, so only the code is matched.
         assert re.search(
-            r"curl: \(28\) Connection timed out after 3\d* milliseconds", stdout
+            r"curl: \(28\)", stdout
         ), f"Expected output to have an error message indicating arborist service connection failure, but found `{stdout}` instead"
 
         # curl exits with code 28 on timeout
