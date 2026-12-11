@@ -1,10 +1,12 @@
 import json
 import os
+import re
 import subprocess
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
+import boto3
 import requests
 from dotenv import load_dotenv
 from utils import HELM_SCRIPTS_PATH_OBJECT, TEST_DATA_PATH_OBJECT, logger, test_setup
@@ -78,6 +80,83 @@ def wait_for_quay_build(repo, tag):
         return "failure"
 
 
+def wait_for_private_build(image_repository: str, tag: str) -> bool:
+    """
+    Wait for the branch image to be pushed to a private registry.
+
+    Used in service PRs from private repos, whose images never reach Quay. Only Amazon
+    ECR registries are supported right now.
+
+    Args:
+        image_repository (str): Full image repository, without the tag, such as
+            `707767160287.dkr.ecr.us-east-1.amazonaws.com/gen3/fence`.
+        tag (str): Image tag to wait for.
+
+    Returns:
+        bool: True once the tag was pushed after the PR's head commit. False if it wasn't
+            within 30 minutes, for an unsupported registry, or for any registry error other
+            than the tag not existing yet.
+    """
+    # Set by the PR's `skip-quay-build` label, which skips waiting for the branch image in any
+    # registry
+    if os.getenv("SKIP_QUAY_BUILD") == "true":
+        logger.info("[wait_for_private_build] Skipped")
+        return True
+
+    host, _, repository_name = image_repository.partition("/")
+    ecr_host = re.fullmatch(r"(\d+)\.dkr\.ecr\.([a-z0-9-]+)\.amazonaws\.com", host)
+    if not ecr_host or not repository_name:
+        logger.error(
+            f"[wait_for_private_build] Unsupported private image repository '{image_repository}', only Amazon ECR is supported right now"
+        )
+        return False
+
+    account_id, region = ecr_host.groups()
+    ecr = boto3.client("ecr", region_name=region)
+    commit_time = datetime.strptime(
+        os.getenv("COMMIT_TIME"), "%Y-%m-%dT%H:%M:%SZ"
+    ).replace(tzinfo=timezone.utc)
+
+    # Minutes to wait for image
+    max_tries = 30
+    for i in range(max_tries):
+        logger.info(
+            f"[wait_for_private_build] Waiting for image '{image_repository}:{tag}' to be pushed"
+        )
+        try:
+            images = ecr.describe_images(
+                registryId=account_id,
+                repositoryName=repository_name,
+                imageIds=[{"imageTag": tag}],
+            )["imageDetails"]
+        except ecr.exceptions.ImageNotFoundException:
+            images = []
+        except Exception as e:
+            logger.error(
+                f"[wait_for_private_build] Could not look up '{image_repository}:{tag}': {e}"
+            )
+            return False
+
+        if images and images[0]["imagePushedAt"] > commit_time:
+            logger.info(
+                f"[wait_for_private_build] Found image '{image_repository}:{tag}'"
+            )
+            return True
+
+        if images:
+            logger.info(
+                f"[wait_for_private_build] Found an older '{image_repository}:{tag}' image, waiting..."
+            )
+
+        if i < max_tries - 1:
+            time.sleep(60)
+
+    logger.error(
+        f"[wait_for_private_build] Image '{image_repository}:{tag}' was not pushed after {max_tries} min"
+    )
+    return False
+
+
 def setup_env_for_helm(arguments):
     file_name = "setup_ci_env.sh"
     file_path = HELM_SCRIPTS_PATH_OBJECT / file_name
@@ -107,9 +186,10 @@ def setup_env_for_helm(arguments):
     return "SUCCESS" if result.returncode == 0 else "failure"
 
 
-def modify_env_for_service_pr(namespace, service, tag):
+def modify_env_for_service_pr(namespace, service, tag, image_repository=""):
     """
     Change the image tag for the service under test in the test env's manifest
+    Also change its image repository, if `image_repository` is set
     Roll the environment
     Run usersync
     """
@@ -131,6 +211,7 @@ def modify_env_for_service_pr(namespace, service, tag):
         ci_default_manifest,
         helm_service_names.get(service, service),
         tag,
+        image_repository,
     ]
     return setup_env_for_helm(arguments)
 
@@ -256,13 +337,24 @@ def prepare_ci_environment(namespace):
         quay_tag = (
             os.getenv("BRANCH").replace("(", "_").replace(")", "_").replace("/", "_")
         )
-        result = wait_for_quay_build(quay_repo, quay_tag)
-        assert result.lower() == "success"
+        # Private repos never push to Quay: their branch images are in PRIVATE_IMAGE_REGISTRY
+        # under the same name as the public Quay repo
+        private_test = os.getenv("PRIVATE_TEST") == "true"
+        image_repository = (
+            f"{os.getenv('PRIVATE_IMAGE_REGISTRY')}/{quay_repo}" if private_test else ""
+        )
+        tags = [quay_tag]
         # commons-frontend-app builds an additional image for ci config
         if quay_repo == "commons-frontend-app":
-            result = wait_for_quay_build(quay_repo, f"{quay_tag}_test")
-            assert result.lower() == "success"
-        result = modify_env_for_service_pr(namespace, quay_repo, quay_tag)
+            tags.append(f"{quay_tag}_test")
+        for tag in tags:
+            if private_test:
+                assert wait_for_private_build(image_repository, tag)
+            else:
+                assert wait_for_quay_build(quay_repo, tag).lower() == "success"
+        result = modify_env_for_service_pr(
+            namespace, quay_repo, quay_tag, image_repository
+        )
         assert result.lower() == "success"
 
     return result

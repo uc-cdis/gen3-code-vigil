@@ -42,10 +42,16 @@ elif [ "$setup_type" == "service-env-setup" ]; then
     # Inputs:
     # service_name - name of service against which PR is run
     # image_name - name of the quay image for the service PR
+    # image_repository - optional, the image repository to deploy the service from, for private repos
     service_name="$5"
     image_name="$6"
+    image_repository="$7"
     service_values_block=$(yq eval ".${service_name} // \"key not found\"" "$ci_default_manifest_values_yaml")
     echo "Looking for '$service_name' (tag '$image_name') in ci_default_manifest_values_yaml. Result: $service_values_block"
+    if [[ -n "$image_repository" ]]; then
+        echo "Deploying '$service_name' from '$image_repository'"
+        yq eval ".${service_name}.image.repository = \"${image_repository}\"" -i "$ci_default_manifest_values_yaml"
+    fi
     if [ "$service_values_block" != "key not found" ]; then
         echo "Key '$service_name' found in \"$ci_default_manifest_values_yaml.\""
         if [[ "$service_name" == "etl" ]]; then
