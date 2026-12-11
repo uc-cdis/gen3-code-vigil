@@ -644,7 +644,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
                     {
                         "image": "quay.io/curl/curl:latest",
                         "command": [
-                            f"curl http://arborist-service.{pytest.namespace}/user --connect-timeout 3s"
+                            f"curl http://arborist-service.{pytest.namespace}/user --connect-timeout 3"
                         ],
                     }
                 ],
@@ -666,8 +666,10 @@ class TestGen3WorkflowTES(TestGen3Workflow):
         ), f"Expected task state to be 'EXECUTOR_ERROR', but got: {task_info.get('state')}"
         executor_log = get_executor_log(task_info)
         stdout = executor_log["stdout"].strip()
+        # Error 28 is curl's timeout error. The message after it differs between
+        # curl versions, so only the code is matched.
         assert re.search(
-            r"curl: \(28\) Connection timed out after 3\d* milliseconds", stdout
+            r"curl: \(28\)", stdout
         ), f"Expected output to have an error message indicating arborist service connection failure, but found `{stdout}` instead"
 
         # curl exits with code 28 on timeout
