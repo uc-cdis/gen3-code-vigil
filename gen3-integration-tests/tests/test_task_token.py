@@ -24,6 +24,15 @@ from services.gen3workflow import (
     get_executor_log,
 )
 
+# Token lifetimes as configured in Fence in the CI environment. `DEFAULT_TASK_TOKEN_TTL` is not
+# configured for any type, so the default falls back to MAX_ACCESS_TOKEN_TTL (set to 3600).
+DEFAULT_TASK_TOKEN_TTL = 3600
+MAX_WORKFLOW_TASK_TOKEN_TTL = 4000
+
+# `main`, `user0` and `dummy-one` have blanket access to any WORKFLOW task token lifetime.
+# `user1` has access to 3600 (the default) and 3777, and `user2` to 3777 only.
+LONGER_WORKFLOW_TASK_TOKEN_TTL = 3777
+
 # allow extra time for the proxy startup, the nonce challenge/retry round trip, the
 # arborist call, etc
 PROXY_GRACE_PERIOD_SEC = 30
@@ -58,10 +67,11 @@ class TestTaskToken(object):
         """
         Should be able to obtain a task token by going through the DPoP proxy.
 
-        MAX_ACCESS_TOKEN_TTL is 3600 and MAX_TASK_TOKEN_TTL.WORKFLOW is 4000. We can
-        request a WORKFLOW task token with a lifetime > 3600 and <= 4000.
+        MAX_ACCESS_TOKEN_TTL is 3600 and MAX_TASK_TOKEN_TTL.WORKFLOW is 4000. A user with
+        blanket access to any WORKFLOW task token TTL can request a WORKFLOW task token
+        with a lifetime > 3600 and <= 4000.
         """
-        requested_exp = 3777
+        requested_exp = LONGER_WORKFLOW_TASK_TOKEN_TTL
         with self.fence.get_dpop_bound_task_token(
             "WORKFLOW", expires_in=requested_exp
         ) as (
@@ -76,14 +86,69 @@ class TestTaskToken(object):
         now = int(time.time())
         assert requested_exp - PROXY_GRACE_PERIOD_SEC <= exp - now <= requested_exp
 
+    @pytest.mark.skipif(
+        # minimum Fence versions with the updated `DEFAULT_TASK_TOKEN_TTL` and
+        # `MAX_TASK_TOKEN_TTL` logic
+        gat.service_version_lower_than("fence", "2027.01", "16.1.0"),
+        reason="Current fence version doesn't have the changes for this test",
+    )
+    @pytest.mark.parametrize(
+        ["user", "expires_in", "expected_status_code"],
+        [
+            # blanket access (/services/fence/task-token/WORKFLOW): can omit `expires_in`
+            # to get the default, and can request any lifetime up to the max
+            ("main_account", None, 200),
+            ("main_account", LONGER_WORKFLOW_TASK_TOKEN_TTL, 200),
+            ("main_account", MAX_WORKFLOW_TASK_TOKEN_TTL, 200),
+            # above the max: error, even with blanket access
+            ("main_account", MAX_WORKFLOW_TASK_TOKEN_TTL + 1, 400),
+            # access to the default lifetime (/services/fence/task-token/WORKFLOW/3600)
+            # and to a longer one (/services/fence/task-token/WORKFLOW/3777): can omit
+            # `expires_in` to get the default
+            ("user1_account", None, 200),
+            ("user1_account", DEFAULT_TASK_TOKEN_TTL, 200),
+            ("user1_account", LONGER_WORKFLOW_TASK_TOKEN_TTL, 200),
+            # no access to a lifetime in between 3600 and 3777
+            ("user1_account", DEFAULT_TASK_TOKEN_TTL + 1, 403),
+            # no access to a lifetime above 3777
+            ("user1_account", LONGER_WORKFLOW_TASK_TOKEN_TTL + 1, 403),
+            # access to a longer lifetime only (/services/fence/task-token/WORKFLOW/3777):
+            # must explicitly request that lifetime, cannot omit `expires_in` to get the
+            # default
+            ("user2_account", LONGER_WORKFLOW_TASK_TOKEN_TTL, 200),
+            ("user2_account", None, 403),
+            ("user2_account", DEFAULT_TASK_TOKEN_TTL, 403),
+            ("user2_account", LONGER_WORKFLOW_TASK_TOKEN_TTL + 1, 403),
+        ],
+    )
+    def test_task_token_ttl_access(self, user, expires_in, expected_status_code):
+        """
+        A user with blanket access to a task token type can request any lifetime up
+        to the max, and gets the default lifetime when omitting `expires_in`.
+        A user with access to specific lifetimes (e.g. "/services/fence/task-token/WORKFLOW/3777")
+        can only request exactly these lifetimes, and can only omit `expires_in` if they have access to the default lifetime.
+        Nobody can request a lifetime above the max.
+        """
+        with self.fence.get_dpop_bound_task_token(
+            "WORKFLOW",
+            user=user,
+            expires_in=expires_in,
+            expected_status_code=expected_status_code,
+        ) as (token, _):
+            if expected_status_code != 200:
+                assert token == None
+                return
+            exp = jwt.decode(
+                token, algorithms=["RS256"], options={"verify_signature": False}
+            )["exp"]
+        now = int(time.time())
+        expected_ttl = expires_in or DEFAULT_TASK_TOKEN_TTL
+        assert expected_ttl - PROXY_GRACE_PERIOD_SEC <= exp - now <= expected_ttl
+
     def test_obtain_task_token_max_ttl(self):
         """
         A lifetime > MAX_ACCESS_TOKEN_TTL should not work for task token type != WORKFLOW since
         it's not configured in MAX_TASK_TOKEN_TTL.
-
-        TODO: add test case for a user that has access to a specific task token lifetime,
-        e.g. "/services/fence/task-token/WORKFLOW/4000" once this is done:
-        https://ctds-planx.atlassian.net/browse/MIDRC-1319
         """
         default_max_exp = 3600
         requested_exp = default_max_exp + 177
@@ -128,10 +193,10 @@ class TestTaskToken(object):
 
     def test_obtain_task_token_unauthorized(self):
         """
-        A user without access to task tokens should not be able to obtain one
+        A user without access to a task token type should not be able to obtain a token of that type
         """
         with self.fence.get_dpop_bound_task_token(
-            "WORKFLOW", user="user2_account", expected_status_code=403
+            "FOO", user="user2_account", expected_status_code=403
         ) as (token, url):
             assert token == None
             assert url == None

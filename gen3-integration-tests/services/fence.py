@@ -534,11 +534,14 @@ class Fence(object):
 
     @contextmanager
     def get_dpop_bound_task_token(
-        self, token_type, user="main_account", expires_in=3600, expected_status_code=200
+        self, token_type, user="main_account", expires_in=None, expected_status_code=200
     ):
         """
         Use the Gen3 SDK's DPoP proxy to obtain a DPoP-bound task token from Fence.
         This requires `DPOP_ENABLED: true` in the Fence configuration.
+
+        If `expires_in` is None, the `expires_in` parameter is omitted from the request
+        and Fence uses the configured default lifetime for this task token type.
 
         Returns:
             tuple (task token, proxy URL)
@@ -568,7 +571,9 @@ class Fence(object):
                     raise
                 assert f"[{expected_status_code}]" in str(e)
             else:
-                assert expected_status_code == 200, f"Should not have been able to obtain a task token; expected status code {expected_status_code}"
+                assert (
+                    expected_status_code == 200
+                ), f"Should not have been able to obtain a task token; expected status code {expected_status_code}"
             yield token, url
 
     @contextmanager
