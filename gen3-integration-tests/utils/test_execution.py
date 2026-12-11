@@ -14,7 +14,7 @@ def screenshot(page, file_name):
         logger.warning(f"Screenshot '{file_name}' failed: {e}")
 
 
-@retry(2, 30, exceptions=(AssertionError))
+@retry(6, 10, exceptions=(AssertionError))
 def assert_with_retry(operation, expected, actual, error_prefix):
     if operation == "equals":
         assert (

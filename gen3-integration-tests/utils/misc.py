@@ -90,7 +90,7 @@ def retry(times, delay, exceptions):
                 try:
                     return func(*args, **kwargs)
                 except exceptions:
-                    print(
+                    logger.warning(
                         f"Errored when trying to run '{func.__name__}', attempt {attempt} of {times}"
                     )
                     attempt += 1

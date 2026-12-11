@@ -80,15 +80,15 @@ class ExplorationPage(object):
         try:
             export_to_pfb_button = page.locator(self.EXPORT_TO_PFB_BUTTON)
             expect(export_to_pfb_button).to_be_enabled(timeout=30000)
-            print(
+            logger.info(
                 "### The `Export to PFB` is enabled on the 'Data' tab. Just click on it!"
             )
             pfb_button = page.locator(self.EXPORT_TO_PFB_BUTTON)
             expect(pfb_button).to_be_enabled()
             pfb_button.click()
             screenshot(page, "ExportToPFBMessage")
-        except TimeoutError:
-            print(
+        except PlaywrightTimeoutError:
+            logger.info(
                 "### The `Export to PFB` is disabled on the 'Data' tab. Let's switch to the 'File' tab..."
             )
             page.locator(self.FILE_TAB).click()

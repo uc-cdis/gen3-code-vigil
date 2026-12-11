@@ -31,7 +31,7 @@ def wait_for_quay_build(repo, tag):
     repo_image_status = {}
     quay_url_org = f"https://quay.io/api/v1/repository/{quay_org}"
     commit_time = datetime.strptime(os.getenv("COMMIT_TIME"), "%Y-%m-%dT%H:%M:%SZ")
-    max_tries = 30  # Minutes to wait for image
+    max_tries = 60  # (max_tries/2) Minutes to wait for image
     found = False
     i = 0
     repo_list = repo.split(",")
@@ -68,7 +68,7 @@ def wait_for_quay_build(repo, tag):
                 repo_image_status[repo_item] = False
         i += 1
         if i < max_tries:
-            time.sleep(60)
+            time.sleep(30)
         found = all(repo_image_status.values())
     if found:
         logger.info(f"[wait_for_quay_build] Found image '{quay_org}/{repo_item}:{tag}'")

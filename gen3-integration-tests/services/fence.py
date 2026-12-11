@@ -99,7 +99,7 @@ class Fence(object):
             return json.loads(response)
         return response
 
-    @retry(times=3, delay=20, exceptions=(AssertionError, Gen3AuthError))
+    @retry(times=6, delay=10, exceptions=(AssertionError, Gen3AuthError))
     def create_bulk_signed_urls(
         self, guids, user=None, expected_status=200, access_token=None
     ):
@@ -159,7 +159,7 @@ class Fence(object):
         response = auth.curl(path=f"{self.DATA_UPLOAD_ENDPOINT}/{guid}")
         return response
 
-    @retry(times=6, delay=20, exceptions=(AssertionError,))
+    @retry(times=12, delay=10, exceptions=(AssertionError,))
     def get_file(self, url: str) -> str:
         """Gets the file content from the presigned url"""
         response = requests.get(url=url)
@@ -402,7 +402,7 @@ class Fence(object):
         ), f"Upload to S3 didn't happen properly. Status code : {response.status_code}"
         return response.headers["ETag"].strip('"')
 
-    @retry(times=10, delay=30, exceptions=(AssertionError))
+    @retry(times=30, delay=10, exceptions=(AssertionError))
     def wait_upload_file_updated_from_indexd_listener(self, indexd, file_node):
         logger.info(f"Waiting for uploaded file '{file_node.did}' to be updated")
         response = indexd.get_record(file_node.did)
@@ -568,7 +568,9 @@ class Fence(object):
                     raise
                 assert f"[{expected_status_code}]" in str(e)
             else:
-                assert expected_status_code == 200, f"Should not have been able to obtain a task token; expected status code {expected_status_code}"
+                assert (
+                    expected_status_code == 200
+                ), f"Should not have been able to obtain a task token; expected status code {expected_status_code}"
             yield token, url
 
     @contextmanager

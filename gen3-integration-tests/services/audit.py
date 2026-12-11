@@ -37,8 +37,7 @@ class Audit(object):
         counter = 0
         auth = Gen3Auth(refresh_token=pytest.api_keys[user], endpoint=pytest.root_url)
 
-        while counter < 40:
-            time.sleep(30)
+        while counter < 80:
             try:
                 response = auth.curl(path=url)
                 assert response.status_code == 200, response.text
@@ -63,6 +62,7 @@ class Audit(object):
                     return True
             except JSONDecodeError:
                 pass
+            time.sleep(15)
             counter += 1
         logger.error("Waited for 20 minutes but data was not received")
         return False

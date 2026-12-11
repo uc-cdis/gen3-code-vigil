@@ -159,7 +159,7 @@ class TestStudyRegistration(object):
             logger.info(f"{request_id} is updated to SIGNED status")
 
         # Navigate to discovery page and register study
-        time.sleep(30)
+        time.sleep(15)  # TODO: Check if it can be removed
         page.reload()
         discovery_page.go_to(page)
         study_register.search_study(page, self.variables["application_id"])
