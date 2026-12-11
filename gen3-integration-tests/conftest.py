@@ -56,6 +56,11 @@ class CustomScheduling(LoadScopeScheduling):
         if node.get_closest_marker("ras"):
             return "__ras__"
 
+        # Run all Data Library tests on the same worker serially, since
+        # TestUserDataLibrary deletes all of main_account's lists after each test
+        if node.get_closest_marker("gen3_user_data_library"):
+            return "__user_data_library__"
+
         # Group all tests that affect ES indices and run them on the same worker serially
         if node.get_closest_marker("guppy") or node.get_closest_marker("pfb"):
             return "__indices__"
