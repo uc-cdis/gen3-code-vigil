@@ -108,19 +108,19 @@ def get_fence_clients():
     setup.get_rotated_client_id_secret()
 
 
-def _from_controller_or_cluster(cluster_info, key, lookup):
-    """Use the value the xdist controller passed to this worker, else query the cluster."""
-    return cluster_info[key] if cluster_info else lookup()
+def _from_controller_or_namespace(namespace_info, key, lookup):
+    """Use the value the xdist controller passed to this worker, else query the namespace."""
+    return namespace_info[key] if namespace_info else lookup()
 
 
 def pytest_configure_node(node):
     """
     Runs on the xdist controller (not on workers), once for each worker it is about to
-    start. Copies the cluster lookups the controller already did into
+    start. Copies the namespace lookups the controller already did into
     `node.workerinput`, so workers don't repeat the same kubectl calls. Values must be
     plain serializable data.
     """
-    node.workerinput["cluster_info"] = {
+    node.workerinput["namespace_info"] = {
         "deployed_services": pytest.deployed_services,
         "enabled_sower_jobs": pytest.enabled_sower_jobs,
         "use_agg_mdg_flag": pytest.use_agg_mdg_flag,
@@ -155,13 +155,13 @@ def pytest_configure(config):
     # Accounts used for testing
     pytest.users = setup.get_users()
 
-    # Cluster lookups are done once by the xdist controller and passed to the workers
+    # Namespace lookups are done once by the xdist controller and passed to the workers
     # (see `pytest_configure_node`). Without xdist, or on the controller, they're queried here.
-    cluster_info = getattr(config, "workerinput", {}).get("cluster_info")
+    namespace_info = getattr(config, "workerinput", {}).get("namespace_info")
 
     # List of services deployed
-    pytest.deployed_services = _from_controller_or_cluster(
-        cluster_info, "deployed_services", gat.get_list_of_services_deployed
+    pytest.deployed_services = _from_controller_or_namespace(
+        namespace_info, "deployed_services", gat.get_list_of_services_deployed
     )
     # Generate api key and auth headers
     pytest.api_keys = {}
@@ -196,26 +196,28 @@ def pytest_configure(config):
         pytest.root_url_portal = pytest.root_url
 
     # List of sower jobs enabled
-    pytest.enabled_sower_jobs = _from_controller_or_cluster(
-        cluster_info, "enabled_sower_jobs", gat.get_enabled_sower_jobs
+    pytest.enabled_sower_jobs = _from_controller_or_namespace(
+        namespace_info, "enabled_sower_jobs", gat.get_enabled_sower_jobs
     )
     # # Is Flag enabled for USE_AGG_MDS
-    pytest.use_agg_mdg_flag = _from_controller_or_cluster(
-        cluster_info, "use_agg_mdg_flag", gat.is_agg_mds_enabled
+    pytest.use_agg_mdg_flag = _from_controller_or_namespace(
+        namespace_info, "use_agg_mdg_flag", gat.is_agg_mds_enabled
     )
     # Is indexs3client job deployed
-    pytest.indexs3client_job_deployed = _from_controller_or_cluster(
-        cluster_info, "indexs3client_job_deployed", gat.check_indexs3client_job_deployed
+    pytest.indexs3client_job_deployed = _from_controller_or_namespace(
+        namespace_info,
+        "indexs3client_job_deployed",
+        gat.check_indexs3client_job_deployed,
     )
     # Google tests dont run on local
-    pytest.google_enabled = _from_controller_or_cluster(
-        cluster_info,
+    pytest.google_enabled = _from_controller_or_namespace(
+        namespace_info,
         "google_enabled",
         lambda: gat.is_google_enabled() if not os.getenv("RUNNING_LOCAL") else False,
     )
     # Is REGISTER_USERS_ON enabled
-    pytest.is_register_user_enabled = _from_controller_or_cluster(
-        cluster_info,
+    pytest.is_register_user_enabled = _from_controller_or_namespace(
+        namespace_info,
         "is_register_user_enabled",
         lambda: gat.is_register_user_enabled(pytest.namespace),
     )
