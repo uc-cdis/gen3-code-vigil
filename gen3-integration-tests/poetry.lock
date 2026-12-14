@@ -2158,22 +2158,6 @@ mcp = ">=1.9.2"
 typing-extensions = ">=4.14.0"
 
 [[package]]
-name = "langchain-ollama"
-version = "1.2.0"
-description = "An integration package connecting Ollama and LangChain"
-optional = false
-python-versions = "<4.0.0,>=3.11.0"
-groups = ["main"]
-files = [
-    {file = "langchain_ollama-1.2.0-py3-none-any.whl", hash = "sha256:c0618c6557dd80aeb3a061433a7cb28bd0f45e2762cb4c9793d9542c127874ea"},
-    {file = "langchain_ollama-1.2.0.tar.gz", hash = "sha256:779e1d9c8c74a9bd870f3a464028e14fc29a8b3e54e0cdd14965c6e200009362"},
-]
-
-[package.dependencies]
-langchain-core = ">=1.4.7,<2.0.0"
-ollama = ">=0.6.3"
-
-[[package]]
 name = "langchain-protocol"
 version = "0.0.22"
 description = "Python bindings for the LangChain agent streaming protocol"

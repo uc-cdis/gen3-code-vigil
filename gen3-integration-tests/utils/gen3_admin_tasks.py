@@ -23,10 +23,10 @@ load_dotenv()
 _SERVICE_VERSION_CACHE = {}
 
 
-@retry(times=5, delay=60, exceptions=(AssertionError))
+@retry(times=30, delay=10, exceptions=(AssertionError))
 def get_portal_config(json_file_name=None):
     """Fetch portal config from the GUI"""
-    deployed_services = get_list_of_services_deployed()
+    deployed_services = pytest.deployed_services
     if pytest.frontend_url:
         if os.getenv("REPO") in ["commons-frontend-app", "gen3-code-vigil"]:
             folder_name = "ci"
@@ -52,7 +52,9 @@ def get_portal_config(json_file_name=None):
             return {}
         url = f"{pytest.root_url_portal}/data/config/gitops.json"
         res = requests.get(url)
-        assert res.status_code == 200, f"Expected 200 from '{url}' but got {res.status_code}"
+        assert (
+            res.status_code == 200
+        ), f"Expected 200 from '{url}' but got {res.status_code}"
         res = res.json()
     return res
 
@@ -260,7 +262,7 @@ def check_job_pod(
         )
 
 
-@retry(times=2, delay=30, exceptions=(AssertionError,))
+@retry(times=6, delay=10, exceptions=(AssertionError,))
 def _get_fence_pod_name(test_env_namespace):
     # Get the pod name for fence app
     cmd = [
@@ -375,7 +377,7 @@ def _get_create_cmd(
     return create_cmd
 
 
-@retry(times=2, delay=30, exceptions=(subprocess.TimeoutExpired,))
+@retry(times=6, delay=10, exceptions=(subprocess.TimeoutExpired,))
 def setup_fence_test_client(test_env_namespace, client_data):
     """
     Create fence test client
@@ -1112,7 +1114,7 @@ def is_google_enabled():
 
 
 def skip_portal_tests():
-    deployed_services = get_list_of_services_deployed()
+    deployed_services = pytest.deployed_services
     if "data-ecosystem-portal" in deployed_services:
         return True
     if "dataguids" in deployed_services:
@@ -1138,7 +1140,7 @@ def is_register_user_enabled(test_env_namespace: str = ""):
 
 
 def is_frontend_url():
-    deployed_services = get_list_of_services_deployed()
+    deployed_services = pytest.deployed_services
     if (
         "frontend-framework" in deployed_services
         and "portal" not in pytest.root_url_portal

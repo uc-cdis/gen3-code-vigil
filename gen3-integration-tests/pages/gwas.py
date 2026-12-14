@@ -396,8 +396,8 @@ class GWASPage(object):
         logger.info(f"Checking result for job: {job_id}")
         counter = 0
         url = f"{self.GWAS_WORKFLOW_STATUS_API_ENDPOINT}/{job_id}?uid={uid_value}"
-        while counter < 20:
-            time.sleep(30)
+        while counter < 40:
+            time.sleep(15)
             auth = Gen3Auth(refresh_token=pytest.api_keys[user], endpoint=self.BASE_URL)
             response = auth.curl(path=url)
             wf_status = response.json()["phase"]

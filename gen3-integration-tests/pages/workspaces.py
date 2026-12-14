@@ -55,8 +55,10 @@ class WorkspacesPage(object):
 
         logger.info("Opening Python Pyodide notebook")
         python_launcher.click()
-        # Wait for notebook to launch
-        page.wait_for_timeout(10000)
+        # Wait for the notebook to launch
+        jupyter.locator(self.NB_CELL_INPUT).last.wait_for(
+            state="visible", timeout=120_000
+        )
         screenshot(page, "PyodideNotebook")
 
     def run_pyodide_command_in_notebook(self, page: Page, command: str):
