@@ -233,31 +233,21 @@ jobs:
 
           - name: Install dependencies
             if: ${{ env.SKIP_TESTS != 'true' }}
-            timeout-minutes: 10
+            timeout-minutes: 20
             env:
               YQ_VERSION: v4.45.2
               YQ_BINARY: yq_linux_amd64
             run: |
               sudo rm -f /etc/apt/sources.list.d/github_git-lfs.list
-              sudo apt update && sudo apt install wget -y
               sudo wget https://raw.githubusercontent.com/dwyl/english-words/master/words.txt -O /usr/share/dict/words
               sudo wget https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/${YQ_BINARY}.tar.gz -O - |\
               tar xz && sudo mv ${YQ_BINARY} /usr/bin/yq
               python -m pip install --upgrade pip
-              if [[ "$REPO" == "data-simulator" ]]; then
-                sed -i "s|\(data-simulator[[:space:]]*=[[:space:]]*{[^}]*rev[[:space:]]*=[[:space:]]*\"\)[^\"]*\(.*\)|\1$BRANCH\2|" pyproject.toml
-              fi
               pip install poetry
-              poetry lock
               poetry install
               poetry show
-              sudo apt update && poetry run playwright install-deps && poetry run playwright install --with-deps chromium
+              poetry run playwright install --with-deps chromium
               sudo apt install openjdk-11-jre -y
-              sudo mkdir -p /usr/share/keyrings
-              curl -fsSL https://dl.k6.io/key.gpg | gpg --dearmor | sudo tee /usr/share/keyrings/k6-archive-keyring.gpg > /dev/null
-              echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
-              sudo apt-get update
-              sudo apt-get install -y k6
 
           # Configure AWS credentials
           - name: Configure AWS Credentials
