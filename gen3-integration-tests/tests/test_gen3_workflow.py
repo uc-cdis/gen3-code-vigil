@@ -35,6 +35,7 @@ import jwt
 import pytest
 from boto3.s3.transfer import TransferConfig
 from dateutil import parser
+from gen3.workflow import Gen3Workflow as SDKGen3Workflow
 from services.gen3workflow import (
     INVALID_USER,
     OTHER_VALID_USER,
@@ -143,6 +144,7 @@ class TestGen3Workflow(object):
     @classmethod
     def setup_class(cls):
         cls.gen3_workflow = Gen3Workflow()
+        cls.sdk_gen3_workflow = SDKGen3Workflow()
 
         # Hit the storage setup endpoint for all users who will be creating tasks.
         cls.s3_storage_config = WorkflowStorageConfig.from_dict(
@@ -480,7 +482,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
 
         # Step 4: Poll until the TES task completes or fails with a known status
         # TODO: use the gen3sdk version of this method
-        task_info = self.gen3_workflow.poll_until_task_reaches_expected_state(
+        task_info = self.sdk_gen3_workflow.poll_task_until_expected_state(
             task_id=task_id,
             user=VALID_USER,
             expected_final_state="COMPLETE",
@@ -629,7 +631,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
         assert task_id, f"Expected 'id' in response, but got: {task_response}"
 
         # Step 2: Poll until the TES task completes or fails with a known status
-        task_info = self.gen3_workflow.poll_until_task_reaches_expected_state(
+        task_info = self.sdk_gen3_workflow.poll_task_until_expected_state(
             task_id=task_id, user=VALID_USER, expected_final_state="EXECUTOR_ERROR"
         )
 
@@ -703,7 +705,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
         assert task_id, f"Expected 'id' in response, but got: {task_response}"
 
         # Step 2: Poll until the TES task fails with a known status
-        task_info = self.gen3_workflow.poll_until_task_reaches_expected_state(
+        task_info = self.sdk_gen3_workflow.poll_task_until_expected_state(
             task_id=task_id,
             user=VALID_USER,
             expected_final_state=test_case["expected_state"],
@@ -859,7 +861,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
             )
 
         # Poll until the TES task completes
-        self.gen3_workflow.poll_until_task_reaches_expected_state(
+        self.sdk_gen3_workflow.poll_task_until_expected_state(
             task_id=task_id,
             user=VALID_USER,
             expected_final_state="COMPLETE",
@@ -1008,7 +1010,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
         assert task_id, f"Expected 'id' in response, but got: {task_response}"
 
         # Poll until the TES task completes or fails with a known status
-        task_info = self.gen3_workflow.poll_until_task_reaches_expected_state(
+        task_info = self.sdk_gen3_workflow.poll_task_until_expected_state(
             task_id=task_id,
             user=VALID_USER,
             expected_final_state="COMPLETE",
@@ -1056,7 +1058,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
         assert task_id, f"Expected 'id' in response, but got: {task_response}"
 
         # Poll until the task starts running so we know the worker pod has started
-        self.gen3_workflow.poll_until_task_reaches_expected_state(
+        self.sdk_gen3_workflow.poll_task_until_expected_state(
             task_id=task_id,
             user=VALID_USER,
             expected_final_state="RUNNING",
@@ -1149,7 +1151,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
         assert task_id, f"Expected 'id' in response, but got: {task_response}"
 
         # Poll until the task starts running so we know the worker pod has started
-        self.gen3_workflow.poll_until_task_reaches_expected_state(
+        self.sdk_gen3_workflow.poll_task_until_expected_state(
             task_id=task_id,
             user=VALID_USER,
             expected_final_state="RUNNING",
@@ -1219,7 +1221,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
         assert task_id, f"Expected 'id' in response, but got: {task_response}"
 
         # Poll until the TES task completes
-        task_info = self.gen3_workflow.poll_until_task_reaches_expected_state(
+        task_info = self.sdk_gen3_workflow.poll_task_until_expected_state(
             task_id=task_id,
             user=VALID_USER,
             expected_final_state="COMPLETE",
@@ -1352,7 +1354,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
         )
         task_id = task_response.get("id", None)
         assert task_id, f"Expected 'id' in response, but got: {task_response}"
-        self.gen3_workflow.poll_until_task_reaches_expected_state(
+        self.sdk_gen3_workflow.poll_task_until_expected_state(
             task_id=task_id,
             user=VALID_USER,
             expected_final_state="COMPLETE",
@@ -1473,7 +1475,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
         )
         task_id = task_response.get("id", None)
         assert task_id, f"Expected 'id' in response, but got: {task_response}"
-        task_info = self.gen3_workflow.poll_until_task_reaches_expected_state(
+        task_info = self.sdk_gen3_workflow.poll_task_until_expected_state(
             task_id=task_id,
             user=VALID_USER,
             expected_final_state="COMPLETE",
@@ -1534,7 +1536,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
         )
         task_id = task_response.get("id", None)
         assert task_id, f"Expected 'id' in response, but got: {task_response}"
-        task_info = self.gen3_workflow.poll_until_task_reaches_expected_state(
+        task_info = self.sdk_gen3_workflow.poll_task_until_expected_state(
             task_id=task_id,
             user=VALID_USER,
             expected_final_state="COMPLETE",
