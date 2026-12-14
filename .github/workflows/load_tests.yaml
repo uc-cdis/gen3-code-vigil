@@ -248,6 +248,10 @@ jobs:
               poetry show
               poetry run playwright install --with-deps chromium
               sudo apt install openjdk-11-jre -y
+              sudo mkdir -p /usr/share/keyrings
+              curl -fsSL https://dl.k6.io/key.gpg | gpg --dearmor | sudo tee /usr/share/keyrings/k6-archive-keyring.gpg > /dev/null
+              echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" | sudo tee /etc/apt/sources.list.d/k6.list
+              sudo apt-get install -y k6
 
           # Configure AWS credentials
           - name: Configure AWS Credentials
