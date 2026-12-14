@@ -1228,7 +1228,7 @@ files = [
 
 [[package]]
 name = "gen3"
-version = "5.0.0"
+version = "5.1.0"
 description = "Gen3 CLI and Python SDK"
 optional = false
 python-versions = ">=3.13, <4"
@@ -1257,11 +1257,12 @@ pypfb = ">=0.6.2"
 python-dateutil = "*"
 requests = "*"
 tqdm = ">=4.61.2"
+urllib3 = ">=2.8.0"
 xmltodict = ">=0.13.0"
 
 [package.extras]
 dpop = ["uvicorn"]
-fhir = ["fhirclient"]
+fhir = ["fhirclient", "fhirpathpy"]
 
 [package.source]
 type = "git"
@@ -2618,10 +2619,6 @@ files = [
     {file = "ollama-0.6.5-py3-none-any.whl", hash = "sha256:0f728db8cfe36eb84e7b0cecdc320033dd6a9ccd4444fd0fdb82fd06c07fca8c"},
     {file = "ollama-0.6.5.tar.gz", hash = "sha256:0d1eb35e5ed7ab98c87a08b2f9012abb491ce96cedfcc06ee3985f384d5284cd"},
 ]
-
-[package.dependencies]
-httpx = ">=0.27"
-pydantic = ">=2.9"
 
 [[package]]
 name = "opentelemetry-api"

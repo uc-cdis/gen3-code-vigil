@@ -42,10 +42,16 @@ elif [ "$setup_type" == "service-env-setup" ]; then
     # Inputs:
     # service_name - name of service against which PR is run
     # image_name - name of the quay image for the service PR
+    # image_repository - optional, the image repository to deploy the service from, for private repos
     service_name="$5"
     image_name="$6"
+    image_repository="$7"
     service_values_block=$(yq eval ".${service_name} // \"key not found\"" "$ci_default_manifest_values_yaml")
     echo "Looking for '$service_name' (tag '$image_name') in ci_default_manifest_values_yaml. Result: $service_values_block"
+    if [[ -n "$image_repository" ]]; then
+        echo "Deploying '$service_name' from '$image_repository'"
+        yq eval ".${service_name}.image.repository = \"${image_repository}\"" -i "$ci_default_manifest_values_yaml"
+    fi
     if [ "$service_values_block" != "key not found" ]; then
         echo "Key '$service_name' found in \"$ci_default_manifest_values_yaml.\""
         if [[ "$service_name" == "etl" ]]; then
@@ -810,20 +816,28 @@ else
   exit 1
 fi
 
-echo "Running usersync..."
-jobName="usersync-manual"
-kubectl delete job $jobName -n ${namespace}
-kubectl create job --from=cronjob/usersync $jobName -n ${namespace}
-kubectl wait --for=condition=complete job/$jobName --namespace=${namespace} --timeout=10m
-if [ $? -eq 0 ]; then
-  echo "usersync completed successfully"
+# Run usersync only when Fence is enabled
+if kubectl get deployment fence-deployment -n "${namespace}" >/dev/null 2>&1; then
+  echo "Fence is enabled. Running usersync..."
+  jobName="usersync-manual"
+  kubectl delete job "$jobName" -n "${namespace}" --ignore-not-found
+
+  if ! kubectl create job --from=cronjob/usersync "$jobName" -n "${namespace}"; then
+    echo "Failed to create usersync job"
+    exit 1
+  fi
+  if kubectl wait --for=condition=complete "job/$jobName" --namespace="${namespace}" --timeout=10m; then
+    echo "usersync completed successfully"
+  else
+    echo "usersync did not complete successfully:"
+    echo "======= Describing $jobName:"
+    kubectl describe pod -l job-name="$jobName" -n "${namespace}"
+    echo "======= Logs for $jobName:"
+    kubectl logs -l job-name="$jobName" -n "${namespace}" --all-containers --tail=-1
+    exit 1
+  fi
 else
-  echo "usersync did not complete successfully:"
-  echo "======= Describing $jobName:"
-  kubectl describe pod -l job-name=$jobName -n "${namespace}"
-  echo "======= Logs for $jobName:"
-  kubectl logs -l job-name=$jobName -n "${namespace}" --all-containers --tail -1
-  exit 1
+  echo "Fence is not deployed. Skipping usersync."
 fi
 
 echo "YAY!!! Env is up..."
