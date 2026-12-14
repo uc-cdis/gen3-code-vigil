@@ -14,7 +14,11 @@ def get_api_key(user):
     try:
         api_key_json = json.loads(file_path.read_text())
     except FileNotFoundError:
-        logger.error(f"API key file not found: '{file_path}'")
+        logger.error(
+            f"API key file not found: '{file_path}'. Generate it with "
+            "gen3_ci/scripts/generate_api_keys.sh "
+            "(see docs/howto/generate_api_keys_for_test_users.md)"
+        )
         raise
     return api_key_json
 
@@ -104,7 +108,7 @@ def get_client_id_secret():
 def run_usersync():
     # check which job to run: if there are "useryaml" pods, then the "useryaml" job is deployed and
     # should be used. If not, the "useryaml" job is not deployed, but the "usersync" cronjob is.
-    if "fence" not in gen3_admin_tasks.get_list_of_services_deployed():
+    if "fence" not in pytest.deployed_services:
         logger.info("Fence is not deployed in this env, skipping usersync")
         return
     cmd = [

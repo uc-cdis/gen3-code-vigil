@@ -47,10 +47,10 @@ class StudyRegistrationPage(object):
         page.wait_for_selector(self.SEARCH_BAR)
         page.wait_for_selector(self.STUDY_TABLE)
         screenshot(page, "LoadedStudyTable")
-        time.sleep(20)
+        time.sleep(5)
         page.locator(self.SEARCH_BAR).fill(study_id)
         page.keyboard.press("Enter")
-        time.sleep(10)
+        time.sleep(5)
         screenshot(page, "SearchStudy")
         first_study = page.locator(self.STUDY_ROW)
         first_study.click()
@@ -70,7 +70,7 @@ class StudyRegistrationPage(object):
             current_url == self.REQUEST_ACCESS_PATH
         ), f"Expected URL to be {self.REQUEST_ACCESS_PATH}, but got {current_url}"
         # adding sleep here,as form page takes sometime to load after you click on request access button.
-        time.sleep(30)
+        page.wait_for_load_state("load")
         screenshot(page, "RequestAccessForm")
         access_form = page.locator(self.REQUEST_ACCESS_FORM_PAGE)
         access_form.wait_for(state="visible")
@@ -85,7 +85,7 @@ class StudyRegistrationPage(object):
         page.click(self.ROLE_RADIO_BUTTON)
         screenshot(page, "FilledRequestRegistrationForm")
         page.click(self.REQUEST_SUBMIT_BUTTON)
-        time.sleep(10)
+        page.wait_for_load_state("load")
         screenshot(page, "SubmittedRequestAccessForm")
 
     def click_register_study(self, page: Page):
@@ -106,5 +106,5 @@ class StudyRegistrationPage(object):
         page.fill(self.CEDAR_UUID_FIELD, uuid)
         screenshot(page, "FilledRegistrationForm")
         page.click(self.REGISTER_SUBMIT_BUTTON)
-        time.sleep(10)
+        page.wait_for_load_state("load")
         screenshot(page, "AfterRegisterSubmitClick")
