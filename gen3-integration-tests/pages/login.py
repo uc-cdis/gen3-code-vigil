@@ -151,7 +151,7 @@ class LoginPage(object):
             accept_button_count = accept_button.count()
             if accept_button_count > 0:
                 logger.info("Clicking on Accept button")
-                accept_button.click()
+                accept_button.click(timeout=60000)
                 screenshot(page, "AfterClickingOnAcceptButton")
             page.locator(self.USER_PROFILE_DROPDOWN).click()
             username = page.locator("//div[@class='ant-popover-title']").filter(
@@ -220,8 +220,9 @@ class LoginPage(object):
         page.locator(self.RAS_PASSWORD_INPUT).fill(password)
         ras_signin_button = page.locator(self.RAS_SIGN_IN_BUTTON)
         ras_signin_button.click()
-        page.wait_for_load_state("load")
         screenshot(page, "RASAfterLogging")
+        page.wait_for_load_state("load")
+        time.sleep(10)
         # Handle "Yes, I authorize." button
         authorize_button = page.locator(self.RAS_ACCEPT_AUTHORIZATION_BUTTON)
         if authorize_button.count() > 0:
