@@ -465,6 +465,10 @@ authz:
       description: 'commons /mds-admin'
     - name: 'requestor_integration_test'
       description: 'policy used for requestor integration tests'
+    - name: 'requestor'
+      subresources:
+        - name: 'on_behalf'
+          description: 'authorizes filing access requests for other users'
     - name: 'kayako'
       description: 'commons /kayako'
     - name: 'requestor'
@@ -1150,6 +1154,7 @@ users:
     admin: false
     policies:
     - 'workspace'
+    - 'requestor_on_behalf_any_user'
     - 'audit_presigned_url_reader'
     - 'programs.QA-admin'
     - 'programs.test-admin'
