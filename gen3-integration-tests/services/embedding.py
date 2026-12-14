@@ -257,6 +257,7 @@ class Embedding(object):
             f"Time Taken to publish data into embedding: {time.perf_counter() - start_time:.3f}s"
         )
         duration_ms = (time.perf_counter() - start_time) * 1000
+        logger.info(result.stdout.decode("utf-8"))
         assert f"Published {number_of_records} embeddings" in result.stdout.decode(
             "utf-8"
         ), f"Expected {number_of_records} but got {result.stdout.decode("utf-8")}"
