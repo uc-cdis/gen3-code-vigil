@@ -271,7 +271,7 @@ class LoginPage(object):
                                    """)
             screenshot(page, "DataUsePopup")
             accept_button = popup_locator.locator(
-                self.POP_UP_ACCEPT_BUTTON.replace("//", ".//", 1)
+                "xpath=.//button[contains(normalize-space(),'Accept')]"
             ).first
             if accept_button.is_visible():
                 logger.info("Clicking on Accept button")
