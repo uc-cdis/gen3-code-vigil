@@ -151,7 +151,7 @@ class LoginPage(object):
             accept_button_count = accept_button.count()
             if accept_button_count > 0:
                 logger.info("Clicking on Accept button")
-                accept_button.click(timeout=60000)
+                accept_button.click()
                 screenshot(page, "AfterClickingOnAcceptButton")
             page.locator(self.USER_PROFILE_DROPDOWN).click()
             username = page.locator("//div[@class='ant-popover-title']").filter(
