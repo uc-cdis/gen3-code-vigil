@@ -1,0 +1,84 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: workspaces-metrics
+  namespace: default
+spec:
+  schedule: "*/30 * * * *"
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          serviceAccountName: ci-metrics-sa
+          restartPolicy: OnFailure
+          containers:
+          - name: workspaces-metrics
+            image: quay.io/cdis/ci_metrics:master
+            env:
+              - name: METRICS_DB_DSN
+                valueFrom:
+                  secretKeyRef:
+                    name: ci-metrics-db
+                    key: "METRICS_DB_DSN"
+            command:
+              - /bin/sh
+              - -c
+              - |
+                #!/bin/bash
+                set -euo pipefail
+
+                QUEUE_URL="https://sqs.us-east-1.amazonaws.com/707767160287/workspaces-metrics-sqs"
+                REGION="${AWS_REGION:-us-east-1}"  # fallback if AWS_REGION not set
+
+                while true; do
+                    RESPONSE=$(aws sqs receive-message \
+                        --queue-url "$QUEUE_URL" \
+                        --max-number-of-messages 10 \
+                        --wait-time-seconds 10 \
+                        --region "$REGION")
+
+                    MESSAGES=$(echo "$RESPONSE" | jq -c '.Messages[]?')
+
+                    if [ -z "$MESSAGES" ]; then
+                        echo "No more messages found. Exiting."
+                        break
+                    fi
+
+                    echo "$MESSAGES" | while read -r message; do
+                        RECEIPT_HANDLE=$(echo "$message" | jq -r '.ReceiptHandle')
+                        BODY=$(echo "$message" | jq -r '.Body')
+
+                        echo "Processing message: $BODY"
+
+                        RUN_DATE=$(echo "$BODY" | jq -r '.run_date')
+                        REPO=$(echo "$BODY" | jq -r '.repo_name')
+                        ENV_NAME=$(echo "$BODY" | jq -r '.env_name')
+                        PR_NUM=$(echo "$BODY" | jq -r '.pr_num')
+                        RUN_NUM=$(echo "$BODY" | jq -r '.run_num')
+                        ATTEMPT_NUM=$(echo "$BODY" | jq -r '.attempt_num')
+                        WORKSPACES_NAME=$(echo "$BODY" | jq -r '.workspaces_name')
+                        LAUNCH_TIME=$(echo "$BODY" | jq -r '.launch_time')
+                        TERMINATE_TIME=$(echo "$BODY" | jq -r '.terminate_time')
+                        IS_NIGHTLY_BUILD=$(echo "$BODY" | jq -r '.is_nightly_run')
+
+                        psql "$METRICS_DB_DSN" <<EOF
+                INSERT INTO workspaces_data (
+                    run_date, repo_name, env_name, pr_num, run_num, attempt_num, workspaces_name, launch_time, terminate_time, is_nightly_run
+                ) VALUES (
+                    '$RUN_DATE', '$REPO', '$ENV_NAME', '$PR_NUM', '$RUN_NUM', '$ATTEMPT_NUM', '$WORKSPACES_NAME', '$LAUNCH_TIME', '$TERMINATE_TIME', '$IS_NIGHTLY_BUILD'
+                );
+                EOF
+
+                        aws sqs delete-message \
+                            --queue-url "$QUEUE_URL" \
+                            --receipt-handle "$RECEIPT_HANDLE" \
+                            --region "$REGION"
+
+                        echo "Message processed and deleted."
+                    done
+                done
+
+                echo "Finished processing all messages."
