@@ -311,7 +311,7 @@ class Embedding(object):
                 writer.writerow(
                     [
                         embedding,
-                        "/programs/dev/projects/testproject1",
+                        "/programs/QA/projects/test",
                         collection_name,
                         "",
                         case_id,
