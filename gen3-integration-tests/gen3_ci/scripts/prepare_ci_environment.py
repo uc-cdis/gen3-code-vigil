@@ -20,6 +20,8 @@ def wait_for_quay_build(repo, tag):
     """
     Wait for the branch image to be ready for testing.
     Used in service PRs.
+    `repo` is a quay repo name, or a comma-separated list of them for GitHub
+    repos that build several images; all of them must have the tag.
     """
     if os.getenv("SKIP_QUAY_BUILD") == "true":
         logger.info("[wait_for_quay_build] Skipped")
@@ -192,6 +194,8 @@ def modify_env_for_service_pr(namespace, service, tag, image_repository=""):
     Also change its image repository, if `image_repository` is set
     Roll the environment
     Run usersync
+    `service` is a quay repo name, or a comma-separated list of them for GitHub
+    repos that build several images; each one gets its image tag set to `tag`.
     """
     helm_branch = os.getenv("HELM_BRANCH")
     ci_default_manifest = (
@@ -199,17 +203,22 @@ def modify_env_for_service_pr(namespace, service, tag, image_repository=""):
     )
     helm_service_names = {
         "audit-service": "audit",
+        "gen3_ai_model_repo": "gen3-ai-model-repo",
+        "gen3_embeddings": "gen3-embeddings",
         "tube": "etl",
         "data-portal": "portal",
         "metadata-service": "metadata",
         "workspace-token-service": "wts",
     }
+    helm_services = ",".join(
+        helm_service_names.get(item, item) for item in service.split(",")
+    )
     arguments = [
         namespace,
         "service-env-setup",
         helm_branch,
         ci_default_manifest,
-        helm_service_names.get(service, service),
+        helm_services,
         tag,
         image_repository,
     ]
@@ -285,7 +294,8 @@ def prepare_ci_environment(namespace):
     """Calls other functions in this module depending on the type of repo under test"""
     repo = os.getenv("REPO")
     repo_full_name = os.getenv("REPO_FN")
-    # if quay repo name is different from github repo name
+    # if quay repo name is different from github repo name, or the github repo
+    # builds several images (comma-separated, e.g. "gen3_embeddings,gen3_ai_model_repo")
     if os.getenv("QUAY_REPO"):
         quay_repo = os.getenv("QUAY_REPO").replace('"', "")
     else:
