@@ -27,6 +27,10 @@ class TestGen3EmbeddingBulkRetrievalMedium:
         cls.index = Gen3Index(cls.index_auth)
         cls.guids_list = []
         cls.gen3_embedding = Embedding()
+        response = cls.gen3_embedding.delete_collection(collection_name="hist")
+        assert (
+            response.status_code == 204
+        ), f"Expected status to be 204 but got {response.status_code}"
 
         cls.gen3_embedding.generate_embedding_data(
             collection_name="hist", number_of_records=10000, embedding_size=1536
@@ -43,10 +47,6 @@ class TestGen3EmbeddingBulkRetrievalMedium:
     def teardown_class(cls):
         for did in cls.guids_list:
             cls.index.delete_record(guid=did)
-        response = cls.gen3_embedding.delete_collection(collection_name="hist")
-        assert (
-            response.status_code == 204
-        ), f"Expected status to be 204 but got {response.status_code}"
 
     def perform_load_test(self, collection_name, append_file_name, bulk_content):
         output_converted_indexed_file = (
