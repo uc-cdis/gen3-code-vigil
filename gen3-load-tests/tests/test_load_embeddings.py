@@ -20,7 +20,7 @@ from utils import test_setup as setup
 
 
 @pytest.mark.gen3_embeddings
-# @pytest.mark.skip(reason="Run only when needed")
+@pytest.mark.skip(reason="Run only when needed")
 class TestGen3EmbeddingLoadData:
     @classmethod
     def setup_class(cls):
@@ -38,7 +38,7 @@ class TestGen3EmbeddingLoadData:
         cls.records_per_chunk = 3000000
         cls.batch_size = 10000
 
-    # def test_load_data(self):
+    # def test_load_random_embeddings(self):
     #     prefix = "ABCD"
     #     # Generate Embedding data (~/test_data/embedding/{collection_name}.tsv)
     #     path = TEST_DATA_PATH_OBJECT / "embedding"
@@ -104,7 +104,7 @@ class TestGen3EmbeddingLoadData:
     #         except Exception as e:
     #             logger.info(e)
 
-    def test_load_embeddings(self):
+    def test_load_real_embeddings(self):
         path = TEST_DATA_PATH_OBJECT / "embedding"
         h5_files = [f for f in path.iterdir() if f.is_file() and f.suffix == ".h5"]
         manifest = pd.read_csv(path / "manifest.csv")
