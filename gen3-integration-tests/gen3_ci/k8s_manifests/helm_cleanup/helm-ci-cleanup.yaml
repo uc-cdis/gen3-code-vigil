@@ -80,6 +80,88 @@ spec:
                 }
 
 
+                # Delete every S3 Files file system attached to a bucket, along with its
+                # mount targets. A bucket with an attached file system
+                # cannot be deleted. Returns non-zero if any file system is left behind.
+                delete_s3files_file_systems() {
+                    local bucket="$1"
+                    local bucket_arn="arn:aws:s3:::${bucket}"
+                    local fs_ids remaining failed=0
+
+                    if ! fs_ids=$(aws s3files list-file-systems --bucket "$bucket_arn" \
+                        --query "fileSystems[?status!='deleted'].fileSystemId" \
+                        --output text); then
+                        echo "ERROR: Unable to list S3 Files file systems for $bucket"
+                        return 1
+                    fi
+                    fs_ids=$(echo "$fs_ids" | tr '\t' '\n' | grep -v '^None$')
+                    if [[ -z "$fs_ids" ]]; then
+                        echo "No S3 Files file systems attached to $bucket"
+                        return 0
+                    fi
+
+                    for fs_id in $fs_ids; do
+                        echo "---- Deleting S3 Files file system: $fs_id ----"
+                        for mt_id in $(aws s3files list-mount-targets --file-system-id "$fs_id" \
+                            --query "mountTargets[?status!='deleting' && status!='deleted'].mountTargetId" \
+                            --output text | tr '\t' '\n' | grep -v '^None$'); do
+                            echo "Deleting mount target: $mt_id"
+                            aws s3files delete-mount-target --mount-target-id "$mt_id" || true
+                        done
+
+                        # Mount target deletion is async; the file system can't be deleted until they're gone.
+                        for i in {1..30}; do
+                            remaining=$(aws s3files list-mount-targets --file-system-id "$fs_id" \
+                                --query "length(mountTargets[?status!='deleted'])" --output text)
+                            [[ "$remaining" == "0" ]] && break
+                            echo "Waiting for ${remaining:-?} mount target(s) on $fs_id to be deleted..."
+                            sleep 10
+                        done
+
+                        if ! aws s3files delete-file-system --file-system-id "$fs_id" --force-delete; then
+                            echo "ERROR: Failed to delete file system $fs_id"
+                            failed=1
+                        fi
+                    done
+                    [[ "$failed" == "1" ]] && return 1
+
+                    # File system deletion is async too; wait so it can't write objects back into the bucket.
+                    for i in {1..30}; do
+                        remaining=$(aws s3files list-file-systems --bucket "$bucket_arn" \
+                            --query "length(fileSystems[?status!='deleted'])" --output text)
+                        [[ "$remaining" == "0" ]] && return 0
+                        echo "Waiting for ${remaining:-?} file system(s) on $bucket to be deleted..."
+                        sleep 10
+                    done
+                    echo "ERROR: Timed out waiting for S3 Files file systems on $bucket to be deleted"
+                    return 1
+                }
+
+                # Delete all object versions and delete markers.
+                empty_s3_bucket() {
+                    local bucket="$1"
+                    local payload_file errors
+                    payload_file=$(mktemp)
+                    while true; do
+                        # Fetch a single page of at most 1000 versions + delete markers (the delete-objects limit).
+                        if ! aws s3api list-object-versions --bucket "$bucket" --max-keys 1000 --output json \
+                            --query '{Objects: [Versions[].{Key: Key, VersionId: VersionId}, DeleteMarkers[].{Key: Key, VersionId: VersionId}][], Quiet: `true`}' \
+                            > "$payload_file"; then
+                            rm -f "$payload_file"
+                            return 1
+                        fi
+                        grep -q '"Key"' "$payload_file" || break
+                        errors=$(aws s3api delete-objects --bucket "$bucket" --delete "file://$payload_file" \
+                            --query 'length(Errors || `[]`)' --output text)
+                        if [[ "$errors" != "0" ]]; then
+                            echo "ERROR: delete-objects failed on $bucket (errors: ${errors:-unknown})"
+                            rm -f "$payload_file"
+                            return 1
+                        fi
+                    done
+                    rm -f "$payload_file"
+                }
+
                 delete_gen3_workflow_s3_buckets() {
                     local env="$1"
                     s3_bucket_pattern="^gen3wf-${env}-ci-planx-pla-net-.*$"
@@ -94,14 +176,23 @@ spec:
                     fi
                     for bucket in $matching_buckets; do
                         echo "==== Deleting bucket: $bucket ===="
-                        # delete all bucket objects
-                        aws s3 rm "s3://$bucket" --recursive || true
+                        # S3 Files file systems associated with the bucket must be deleted before the bucket.
+                        if ! delete_s3files_file_systems "$bucket"; then
+                            echo "Skipping bucket $bucket: attached S3 Files file systems could not be deleted"
+                            echo
+                            continue
+                        fi
+                        # delete all object versions and delete markers
+                        if ! empty_s3_bucket "$bucket"; then
+                            echo "Skipping bucket $bucket: failed to empty bucket"
+                            echo
+                            continue
+                        fi
                         # delete bucket
-                        aws s3api delete-bucket --bucket "$bucket"
-                        echo "Deleted: $bucket"
+                        aws s3api delete-bucket --bucket "$bucket" && echo "Deleted: $bucket"
                         echo
                     done
-                    echo "All gen3-workflow buckets deleted."
+                    echo "Finished deleting gen3-workflow buckets."
                 }
 
                 delete_gen3_workflow_iam_roles() {
