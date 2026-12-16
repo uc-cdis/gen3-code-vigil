@@ -95,7 +95,7 @@ jobs:
               PARAMS="$RAW_PARAMS"
               RUN_TES_TESTS="${{ inputs.RUN_TES_TESTS }}"
             else
-              TEST_SUITE="TestGen3EmbeddingPublishEmbeddings"
+              TEST_SUITE="ALL"
               RELEASE_VERSION=""
               GITOPS_BRANCH="master"
               RESET_NAMESPACE='true'
