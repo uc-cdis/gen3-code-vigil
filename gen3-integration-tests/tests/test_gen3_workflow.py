@@ -36,6 +36,7 @@ import pytest
 import utils.gen3_admin_tasks as gat
 from boto3.s3.transfer import TransferConfig
 from dateutil import parser
+from gen3.auth import Gen3Auth
 from gen3.workflow import Gen3Workflow as SDKGen3Workflow
 from services.gen3workflow import (
     INVALID_USER,
@@ -145,7 +146,8 @@ class TestGen3Workflow(object):
     @classmethod
     def setup_class(cls):
         cls.gen3_workflow = Gen3Workflow()
-        cls.sdk_gen3_workflow = SDKGen3Workflow()
+        auth = Gen3Auth(refresh_token=pytest.api_keys[user], endpoint=pytest.root_url)
+        cls.sdk_gen3_workflow = SDKGen3Workflow(auth_provider=auth)
 
         # Hit the storage setup endpoint for all users who will be creating tasks.
         cls.s3_storage_config = WorkflowStorageConfig.from_dict(
