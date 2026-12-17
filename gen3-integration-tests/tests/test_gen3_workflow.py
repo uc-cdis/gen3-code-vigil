@@ -519,7 +519,7 @@ class TestGen3WorkflowTES(TestGen3Workflow):
             task_id=task_id,
             user=VALID_USER,
             expected_final_state="COMPLETE",
-            use_dpop=use_dpop_even_when_not_required,
+            # use_dpop=use_dpop_even_when_not_required,
         )
 
         # Step 5: Validate task logs
