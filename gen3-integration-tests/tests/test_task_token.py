@@ -150,8 +150,7 @@ class TestTaskToken(object):
         A lifetime > MAX_ACCESS_TOKEN_TTL should not work for task token type != WORKFLOW since
         it's not configured in MAX_TASK_TOKEN_TTL.
         """
-        default_max_exp = 3600
-        requested_exp = default_max_exp + 177
+        requested_exp = DEFAULT_TASK_TOKEN_TTL + 177
         if not gat.service_version_lower_than("fence", "2026.12", "15.2.0"):
             with self.fence.get_dpop_bound_task_token(
                 "FOO", expires_in=requested_exp, expected_status_code=400
@@ -176,7 +175,9 @@ class TestTaskToken(object):
                 )["exp"]
             now = int(time.time())
             assert (
-                default_max_exp - PROXY_GRACE_PERIOD_SEC <= exp - now <= default_max_exp
+                DEFAULT_TASK_TOKEN_TTL - PROXY_GRACE_PERIOD_SEC
+                <= exp - now
+                <= DEFAULT_TASK_TOKEN_TTL
             )
 
     def test_obtain_task_token_unsupported_type(self):
