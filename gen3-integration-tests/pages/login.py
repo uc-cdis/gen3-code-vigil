@@ -257,7 +257,7 @@ class LoginPage(object):
 
         page.wait_for_load_state("load")
 
-        popup_locator = page.locator(self.POP_UP_BOX).filter(visible=True).first
+        popup_locator = page.locator(self.POP_UP_BOX).first
 
         try:
             popup_locator.wait_for(state="visible", timeout=5000)
