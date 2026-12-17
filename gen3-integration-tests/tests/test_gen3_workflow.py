@@ -1093,7 +1093,9 @@ class TestGen3WorkflowTES(TestGen3Workflow):
         assert task_id, f"Expected 'id' in response, but got: {task_response}"
 
         # Poll until the task starts running so we know the worker pod has started
-        self.sdk_gen3_workflow.poll_task_until_expected_state(
+        # TODO: DEBUG the SQS error in this call
+        # self.sdk_gen3_workflow.poll_task_until_expected_state(
+        self.gen3_workflow.poll_until_task_reaches_expected_state(
             task_id=task_id,
             user=VALID_USER,
             expected_final_state="RUNNING",
