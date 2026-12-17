@@ -70,6 +70,9 @@ class TestUserLoginActivation:
             5. Reactivate authorized_user_1 user again
             6. Login using a authorized_user_1 user
             7. Verify authorized_user_1 user is able to login
+
+            WARNING: this test depends on the successful prior execution of
+                `test_new_user_allowed`. TODO: fix that
         """
         logger.info("deactivating authorized_user_1 user")
         response = self.fence.deactivate_user(username="authorized_user_1")
