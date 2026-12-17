@@ -11,7 +11,7 @@ class Guppy(object):
     def __init__(self):
         self.BASE_ENDPOINT = "/guppy"
 
-    @retry(times=3, delay=30, exceptions=(Exception))
+    @retry(times=10, delay=10, exceptions=(Exception))
     def validate_guppy_status(self, user, expected_status):
         """
         Validate the status of Guppy

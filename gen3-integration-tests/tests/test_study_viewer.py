@@ -109,7 +109,7 @@ class TestStudyViewer(object):
         # Click on request_access button
         study_viewer.click_request_access_button(page)
         # Get request_id from requestor db
-        time.sleep(20)
+        time.sleep(10)  # TODO: Check if this can be removed
         request_id = requestor.get_request_id("user0_account")
         self.variables["request_ids"].append(request_id)
         requestor.request_approved(request_id)
