@@ -5,7 +5,9 @@ import time
 
 import pytest
 from pages.user_register import UserRegister
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import expect
 from utils import logger
 from utils.gen3_admin_tasks import get_portal_config
 from utils.misc import retry
@@ -33,7 +35,9 @@ class LoginPage(object):
         )
         self.LOGOUT_LOCATOR = re.compile("Logout", re.IGNORECASE)
         self.POP_UP_BOX = "//section[contains(@class, 'mantine-Modal-content')] | //div[@class='popup__box']"  # pop_up_box
-        self.POP_UP_ACCEPT_BUTTON = "xpath=.//button[contains(normalize-space(),'Accept')]"
+        self.POP_UP_ACCEPT_BUTTON = (
+            "xpath=.//button[contains(normalize-space(),'Accept')]"
+        )
         self.RAS_SIGN_IN_BUTTON = "//button[contains(text(),'Sign in')]"
         self.RAS_USERNAME_INPUT = "//input[@id='USER']"
         self.RAS_PASSWORD_INPUT = "//input[@id='PASSWORD']"
@@ -257,9 +261,15 @@ class LoginPage(object):
 
         page.wait_for_load_state("load")
 
-        popup_locator = page.locator(self.POP_UP_BOX).filter(visible=True).first
+        popup_locator = page.locator(self.POP_UP_BOX).first
 
-        if popup_locator.is_visible():
+        try:
+            popup_locator.wait_for(state="visible", timeout=5000)
+            is_popup_visible = True
+        except PlaywrightTimeoutError:
+            is_popup_visible = False
+
+        if is_popup_visible:
             logger.info("Popup message found")
             logger.info(f"Popup content: {popup_locator.inner_text()}")
             popup_locator.evaluate("""
