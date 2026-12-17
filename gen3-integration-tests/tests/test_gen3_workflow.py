@@ -146,7 +146,9 @@ class TestGen3Workflow(object):
     @classmethod
     def setup_class(cls):
         cls.gen3_workflow = Gen3Workflow()
-        auth = Gen3Auth(refresh_token=pytest.api_keys[user], endpoint=pytest.root_url)
+        auth = Gen3Auth(
+            refresh_token=pytest.api_keys["main_account"], endpoint=pytest.root_url
+        )
         cls.sdk_gen3_workflow = SDKGen3Workflow(auth_provider=auth)
 
         # Hit the storage setup endpoint for all users who will be creating tasks.
