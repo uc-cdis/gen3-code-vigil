@@ -259,7 +259,13 @@ class LoginPage(object):
 
         popup_locator = page.locator(self.POP_UP_BOX).filter(visible=True).first
 
-        if popup_locator.is_visible():
+        try:
+            popup_locator.wait_for(state="visible", timeout=5000)
+            is_popup_visible = True
+        except TimeoutError:
+            is_popup_visible = False
+
+        if is_popup_visible:
             logger.info("Popup message found")
             logger.info(f"Popup content: {popup_locator.inner_text()}")
             popup_locator.evaluate("""
