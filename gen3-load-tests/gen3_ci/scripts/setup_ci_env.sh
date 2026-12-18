@@ -192,6 +192,9 @@ echo "ETL_ENABLED=$ETL_ENABLED" >> "$GITHUB_ENV"
 echo "Current change is in ci/perf, removing frontend-framework config"
 yq eval "del(.frontend-framework)" -i $manifest_values_yaml
 
+# Test if gen3-embeddings is causing an issue
+yq eval ".gen3-embeddings.enabled = false" -i $manifest_values_yaml
+
 
 
 echo $HOSTNAME
