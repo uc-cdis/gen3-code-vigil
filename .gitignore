@@ -26,6 +26,12 @@ gen3-integration-tests/test_data/gen3_workflow/stdout.txt
 gen3-integration-tests/test_data/gen3_workflow/stderr.txt
 gen3-integration-tests/test_data/gen3_workflow/work/
 gen3-integration-tests/test_data/gen3_workflow/nf-canary/
+gen3-integration-tests/test_data/gen3_workflow/space_in_output_file_name/.nextflow/
+gen3-integration-tests/test_data/gen3_workflow/space_in_output_file_name/.nextflow.*
+gen3-integration-tests/test_data/gen3_workflow/space_in_output_file_name/results/
+gen3-integration-tests/test_data/gen3_workflow/space_in_output_file_name/rc.txt
+gen3-integration-tests/test_data/gen3_workflow/space_in_output_file_name/stdout.txt
+gen3-integration-tests/test_data/gen3_workflow/space_in_output_file_name/stderr.txt
 gen3-integration-tests/poetry.toml
 
 gen3-load-tests/load_testing_output/
