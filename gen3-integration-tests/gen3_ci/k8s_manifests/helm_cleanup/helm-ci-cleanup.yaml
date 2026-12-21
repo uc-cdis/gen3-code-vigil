@@ -197,7 +197,7 @@ spec:
 
                 delete_gen3_workflow_iam_roles() {
                     local env="$1"
-                    role_pattern="^gen3wf-${env}-ci-planx-pla-net-[0-9]+-(funnel-role|s3files-role)$"
+                    role_pattern="^gen3wf-${env}-ci-planx-pla-net-.*-(funnel-role|s3files-role)$"
                     # list all role names
                     roles=$(aws iam list-roles --query 'Roles[].RoleName' --output text)
                     for role in $roles; do
