@@ -166,6 +166,8 @@ class LoginPage(object):
         gen3_orcid_login_button = page.locator(self.GEN3_ORCID_LOGIN_BUTTON)
         expect(gen3_orcid_login_button).to_be_visible(timeout=5000)
         gen3_orcid_login_button.click()
+        page.wait_for_url("**orcid.org/**")
+        screenshot(page, "AfterGen3ORCIDLoginButtonClick")
         # Perform ORCID Login
         orcid_login_button = page.locator(self.ORCID_LOGIN_BUTTON)
         expect(orcid_login_button).to_be_visible(timeout=5000)
