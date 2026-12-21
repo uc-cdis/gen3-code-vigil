@@ -163,7 +163,7 @@ class LoginPage(object):
 
     def orcid_login(self, page: Page):
         # Click on 'ORCID Login' on Gen3 Login Page
-        gen3_orcid_login_button = page.locator(self.ORCID_LOGIN_BUTTON)
+        gen3_orcid_login_button = page.locator(self.GEN3_ORCID_LOGIN_BUTTON)
         expect(gen3_orcid_login_button).to_be_visible(timeout=5000)
         gen3_orcid_login_button.click()
         # Perform ORCID Login
