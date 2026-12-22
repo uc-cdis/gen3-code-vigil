@@ -1,3 +1,8 @@
+# The cronjob needs to be applied manually once the PR is merged. Follow the below steps:
+# 1. Connect to Dev Jumpbox and switch to devplanetv2
+# 2. cd ci-metrics folder
+# 3. Update/Add the load-test-metrics-cronjob.yaml file
+# 4. Run "kubectl apply -f load-test-metrics-cronjob.yaml"
 apiVersion: batch/v1
 kind: CronJob
 metadata:
