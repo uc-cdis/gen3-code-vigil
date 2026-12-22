@@ -9,7 +9,9 @@ Prerequisites:
   - Ruby 3.3.x with bundler, us-core-test-kit repo checked out and bundle-installed
     (set US_CORE_TEST_KIT_DIR, default: ~/us-core-test-kit)
   - Docker Desktop running
-  - INFERNO_CLIENT_ID, INFERNO_GRANULAR1_CLIENT_ID, INFERNO_GRANULAR2_CLIENT_ID set
+  - kubectl access to the Gen3 namespace (INFERNO_GEN3_NAMESPACE, default: gen3-ns), where
+    a one-hour access token is created with Fence's `fence-create token-create` for
+    INFERNO_GEN3_USERNAME (default: test). Or pass a token in INFERNO_ACCESS_TOKEN.
   - gen3-fhir-proxy + Fence reachable (set FHIR_CHECK_URL if non-default)
 """
 
@@ -31,6 +33,8 @@ _INFERNO_BASE = f"http://localhost:{_INFERNO_PORT}"
 _FHIR_CHECK_URL = os.environ.get(
     "FHIR_CHECK_URL", "http://localhost:8081/fhir/metadata"
 )
+_GEN3_NAMESPACE = os.environ.get("INFERNO_GEN3_NAMESPACE", "gen3-ns")
+_GEN3_USERNAME = os.environ.get("INFERNO_GEN3_USERNAME", "test")
 
 
 def _overlay_gen3_config() -> None:
@@ -66,32 +70,71 @@ def _overlay_gen3_config() -> None:
 
 
 @pytest.fixture(scope="session")
-def client_ids() -> dict:
-    """Return Fence OAuth client IDs from env vars, skipping if any are missing."""
-    missing = [
-        v
-        for v in (
-            "INFERNO_CLIENT_ID",
-            "INFERNO_GRANULAR1_CLIENT_ID",
-            "INFERNO_GRANULAR2_CLIENT_ID",
+def access_token() -> str:
+    """
+    Return a Gen3 access token for Inferno to send to gen3-fhir-proxy.
+
+    Uses INFERNO_ACCESS_TOKEN if set; otherwise creates one with Fence's
+    `fence-create token-create` (valid for 3600 s, its default) through kubectl,
+    so no long-lived credential has to be stored.
+    """
+    if os.environ.get("INFERNO_ACCESS_TOKEN"):
+        return os.environ["INFERNO_ACCESS_TOKEN"]
+    kubectl = ["kubectl", "-n", _GEN3_NAMESPACE]
+    try:
+        pod = subprocess.run(
+            kubectl
+            + [
+                "get",
+                "pods",
+                "-l",
+                "app=fence",
+                "-o",
+                "jsonpath={.items[0].metadata.name}",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+        out = subprocess.run(
+            kubectl
+            + [
+                "exec",
+                "-c",
+                "fence",
+                pod,
+                "--",
+                "fence-create",
+                "token-create",
+                "--type",
+                "access_token",
+                "--username",
+                _GEN3_USERNAME,
+                "--scopes",
+                "openid,user",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    except (OSError, subprocess.CalledProcessError) as exc:
+        stderr = getattr(exc, "stderr", "") or ""
+        pytest.fail(
+            f"Could not create an access token in namespace {_GEN3_NAMESPACE}: "
+            f"{exc} {stderr.strip()}"
         )
-        if not os.environ.get(v)
-    ]
-    if missing:
-        pytest.skip(f"Missing required env vars: {', '.join(missing)}")
-    return {
-        "main": os.environ["INFERNO_CLIENT_ID"],
-        "granular1": os.environ["INFERNO_GRANULAR1_CLIENT_ID"],
-        "granular2": os.environ["INFERNO_GRANULAR2_CLIENT_ID"],
-    }
+    lines = out.strip().splitlines()
+    if not lines:
+        pytest.fail("fence-create token-create printed no token")
+    return lines[-1].strip()
 
 
 @pytest.fixture(scope="session")
-def inferno_url(client_ids) -> str:  # noqa: F811
+def inferno_url(access_token) -> str:
     """
     Start Inferno services + server; yield base URL; tear down on exit.
 
-    Depends on client_ids to skip early if credentials are missing.
+    Depends on access_token to skip early if credentials are missing.
     """
     if not _US_CORE_DIR.is_dir() or not (_US_CORE_DIR / "Gemfile").exists():
         pytest.skip(

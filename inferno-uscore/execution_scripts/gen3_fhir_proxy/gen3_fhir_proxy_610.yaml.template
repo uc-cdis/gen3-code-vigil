@@ -1,0 +1,53 @@
+# gen3_fhir_proxy_610.yaml.template
+#
+# Inferno US Core v6.1.0 execution script targeting gen3-fhir-proxy.
+# This is a TEMPLATE: run through `envsubst` before passing to `inferno execute_script`.
+#
+# gen3-fhir-proxy does not support SMART App Launch, so only the "US Core FHIR API"
+# group (2) runs, authenticated with a Gen3 access token.
+#
+# Required env vars (set by run_inferno.sh):
+#   INFERNO_ACCESS_TOKEN  — Gen3 access token for a user who may read the test patients
+#   INFERNO_FHIR_ENDPOINT — FHIR base URL as Inferno sees it (default: http://host.docker.internal:8081/fhir)
+
+sessions:
+  - suite: us_core_v610
+    preset: Gen3 FHIR Proxy
+
+comparison_config:
+  # Path to the expected results file. Inferno uses this to write the actual_results
+  # artifact alongside it. run_inferno.sh does the authoritative pass/fail comparison
+  # (result-only, ignoring message differences) and overrides Inferno's exit code.
+  expected_results_file: ${INFERNO_EXPECTED_RESULTS_FILE}
+  normalized_strings:
+    - replacement: <GEN3_FHIR_PROXY_URL>
+      patterns:
+        - http://host.docker.internal:8081/fhir  # local dev (Docker Desktop K8s)
+        - http://localhost:8081/fhir              # local dev (direct)
+        - https://qa-fhir.planx-pla.net/fhir     # qa-fhir deployed environment
+    - replacement: <INFERNO_HOST>
+      patterns:
+        - http://localhost:4567/inferno
+        - http://localhost:4567
+        - http://localhost
+    - replacement: <UUID>
+      pattern: /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+
+steps:
+  # ── Group 2: US Core FHIR API ────────────────────────────────────────────
+  - state_description: Gen3 FHIR Proxy US Core 6.1.0 session created
+    status: created
+    start_run:
+      runnable: 2
+      inputs:
+        url: ${INFERNO_FHIR_ENDPOINT}
+        smart_auth_info:
+          access_token: ${INFERNO_ACCESS_TOKEN}
+    timeout: 3600
+    action_description: Run Group 2 US Core FHIR API
+
+  - state_description: Finished Group 2 US Core FHIR API
+    status: done
+    last_completed: 2
+    command: "END_SCRIPT"
+    action_description: Script Completed

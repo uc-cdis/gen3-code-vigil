@@ -11,15 +11,6 @@
       "value": "http://host.docker.internal:8081/fhir"
     },
     {
-      "name": "smart_auth_info",
-      "type": "auth_info",
-      "value": {
-        "auth_type": "public",
-        "use_discovery": "true",
-        "client_id": "PLACEHOLDER_CLIENT_ID"
-      }
-    },
-    {
       "name": "patient_ids",
       "type": "text",
       "title": "Patient IDs",
@@ -33,24 +24,6 @@
       "description": "Enter the code for an Implantable Device type, or multiple codes separated by commas.",
       "optional": true,
       "value": "72506001"
-    },
-    {
-      "name": "granular_scopes_1_auth_info",
-      "type": "auth_info",
-      "value": {
-        "auth_type": "public",
-        "use_discovery": "true",
-        "client_id": "PLACEHOLDER_GRANULAR1_CLIENT_ID"
-      }
-    },
-    {
-      "name": "granular_scopes_2_auth_info",
-      "type": "auth_info",
-      "value": {
-        "auth_type": "public",
-        "use_discovery": "true",
-        "client_id": "PLACEHOLDER_GRANULAR2_CLIENT_ID"
-      }
     }
   ]
 }

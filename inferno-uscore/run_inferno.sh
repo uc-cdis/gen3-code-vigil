@@ -10,13 +10,14 @@
 #          cd ~/us-core-test-kit && bundle install
 #        Ensure rbenv shims are active (`eval "$(rbenv init -)"` in ~/.zshrc) so that
 #        `bundle` resolves to the rbenv-managed version, not /usr/bin/bundle (system Ruby 2.6).
-#   3. Client IDs written to ~/.gen3-fhir-proxy-clients.env (by gen3-fhir-proxy/dev_scripts/start_gen3.sh).
+#   3. kubectl access to the Gen3 namespace (INFERNO_GEN3_NAMESPACE, default: gen3-ns). A one-hour
+#      access token is created there with Fence's `fence-create token-create` for
+#      INFERNO_GEN3_USERNAME (default: test), or pass one in INFERNO_ACCESS_TOKEN.
+#      gen3-fhir-proxy does not support SMART App Launch, so only the "US Core FHIR API" group runs.
 #   4. brew dependencies (macOS): brew install gettext foreman jq
 #   5. Docker Desktop running (for Inferno's background services).
 #
 # Usage:
-#   # Source client IDs first (written by gen3-fhir-proxy/dev_scripts/start_gen3.sh):
-#   source ~/.gen3-fhir-proxy-clients.env
 #   bash inferno-uscore/run_inferno.sh
 #
 # Options:
@@ -37,14 +38,13 @@ _SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 US_CORE_TEST_KIT_DIR="${US_CORE_TEST_KIT_DIR:-${HOME}/us-core-test-kit}"
 INFERNO_FHIR_ENDPOINT="${INFERNO_FHIR_ENDPOINT:-http://host.docker.internal:8081/fhir}"
-INFERNO_CLIENTS_ENV_FILE="${INFERNO_CLIENTS_ENV_FILE:-${HOME}/.gen3-fhir-proxy-clients.env}"
 INFERNO_PORT="${INFERNO_PORT:-4567}"
 INFERNO_LOG="${INFERNO_LOG:-/tmp/inferno_gen3.log}"
-EXECUTION_YAML_OUT="${EXECUTION_YAML_OUT:-/tmp/gen3_fhir_proxy_610_smart_2.yaml}"
+EXECUTION_YAML_OUT="${EXECUTION_YAML_OUT:-/tmp/gen3_fhir_proxy_610.yaml}"
 # Expected results file for inferno execute_script comparison.
 # Lives next to the template in the repo so it persists across reboots and can be
 # committed as the CI baseline. Override with INFERNO_EXPECTED_RESULTS_FILE env var.
-INFERNO_EXPECTED_RESULTS_FILE="${INFERNO_EXPECTED_RESULTS_FILE:-${_SCRIPT_DIR}/execution_scripts/gen3_fhir_proxy/gen3_fhir_proxy_610_smart_2_expected.json}"
+INFERNO_EXPECTED_RESULTS_FILE="${INFERNO_EXPECTED_RESULTS_FILE:-${_SCRIPT_DIR}/execution_scripts/gen3_fhir_proxy/gen3_fhir_proxy_610_expected.json}"
 MANAGE_SERVICES="${MANAGE_SERVICES:-true}"
 
 while [[ $# -gt 0 ]]; do
@@ -65,17 +65,6 @@ log "0 Validate prerequisites"
 [ -d "$US_CORE_TEST_KIT_DIR" ] || die "us-core-test-kit not found at: $US_CORE_TEST_KIT_DIR (set US_CORE_TEST_KIT_DIR)"
 [ -f "$US_CORE_TEST_KIT_DIR/Gemfile" ] || die "No Gemfile in $US_CORE_TEST_KIT_DIR — is this the right directory?"
 
-# Load client IDs from env file if not already set
-if [ -z "${INFERNO_CLIENT_ID:-}" ] && [ -f "$INFERNO_CLIENTS_ENV_FILE" ]; then
-  info "Sourcing client IDs from $INFERNO_CLIENTS_ENV_FILE"
-  # shellcheck source=/dev/null
-  source "$INFERNO_CLIENTS_ENV_FILE"
-fi
-
-[ -n "${INFERNO_CLIENT_ID:-}" ]           || die "INFERNO_CLIENT_ID not set. Run gen3-fhir-proxy/dev_scripts/start_gen3.sh first (it writes $INFERNO_CLIENTS_ENV_FILE)."
-[ -n "${INFERNO_GRANULAR1_CLIENT_ID:-}" ] || die "INFERNO_GRANULAR1_CLIENT_ID not set."
-[ -n "${INFERNO_GRANULAR2_CLIENT_ID:-}" ] || die "INFERNO_GRANULAR2_CLIENT_ID not set."
-
 command -v envsubst >/dev/null 2>&1 || die "envsubst not found. Install: brew install gettext"
 command -v foreman  >/dev/null 2>&1 || die "foreman not found. Install: brew install foreman"
 command -v jq       >/dev/null 2>&1 || die "jq not found. Install: brew install jq"
@@ -89,6 +78,20 @@ if ! curl -sf --max-time 10 "$FHIR_CHECK_URL" >/dev/null 2>&1; then
 fi
 info "gen3-fhir-proxy is up."
 
+# Create a one-hour Gen3 access token (fence-create's default) unless one was given.
+if [ -z "${INFERNO_ACCESS_TOKEN:-}" ]; then
+  command -v kubectl >/dev/null 2>&1 || die "kubectl not found (or set INFERNO_ACCESS_TOKEN)."
+  _NS="${INFERNO_GEN3_NAMESPACE:-gen3-ns}"
+  _USER="${INFERNO_GEN3_USERNAME:-test}"
+  info "Creating an access token for '$_USER' with fence-create in namespace $_NS ..."
+  _FENCE_POD="$(kubectl -n "$_NS" get pods -l app=fence -o jsonpath='{.items[0].metadata.name}')" \
+    || die "Could not find a Fence pod in namespace $_NS."
+  INFERNO_ACCESS_TOKEN="$(kubectl -n "$_NS" exec -c fence "$_FENCE_POD" -- \
+    fence-create token-create --type access_token --username "$_USER" --scopes openid,user \
+    | tail -1)" || die "fence-create token-create failed."
+  [ -n "$INFERNO_ACCESS_TOKEN" ] || die "fence-create token-create printed no token."
+fi
+
 # ── Sync gen3-specific Inferno scripts into us-core-test-kit ──────────────────
 log "1 Sync gen3 Inferno scripts into us-core-test-kit"
 mkdir -p "$US_CORE_TEST_KIT_DIR/execution_scripts/gen3_fhir_proxy"
@@ -101,14 +104,14 @@ info "Synced execution scripts and preset from ${_SCRIPT_DIR}"
 
 # ── Generate execution YAML from template ─────────────────────────────────────
 log "2 Generate execution YAML"
-TEMPLATE="${US_CORE_TEST_KIT_DIR}/execution_scripts/gen3_fhir_proxy/gen3_fhir_proxy_610_smart_2.yaml.template"
+TEMPLATE="${US_CORE_TEST_KIT_DIR}/execution_scripts/gen3_fhir_proxy/gen3_fhir_proxy_610.yaml.template"
 [ -f "$TEMPLATE" ] || die "Template not found: $TEMPLATE"
 
-FENCE_DEV_LOGIN_USER="${FENCE_DEV_LOGIN_USER:-test}"
-export INFERNO_CLIENT_ID INFERNO_GRANULAR1_CLIENT_ID INFERNO_GRANULAR2_CLIENT_ID INFERNO_FHIR_ENDPOINT FENCE_DEV_LOGIN_USER INFERNO_EXPECTED_RESULTS_FILE
+export INFERNO_ACCESS_TOKEN INFERNO_FHIR_ENDPOINT INFERNO_EXPECTED_RESULTS_FILE
 # Restrict substitution to the variables the template actually uses, so that any
-# other `$` in the template (regexes, {wait_outputs.*} placeholders) is left alone.
-envsubst '${INFERNO_CLIENT_ID} ${INFERNO_GRANULAR1_CLIENT_ID} ${INFERNO_GRANULAR2_CLIENT_ID} ${INFERNO_FHIR_ENDPOINT} ${INFERNO_EXPECTED_RESULTS_FILE}' < "$TEMPLATE" > "$EXECUTION_YAML_OUT"
+# other `$` in the template (regexes) is left alone. The output holds the token, so
+# only the current user may read it.
+(umask 077 && envsubst '${INFERNO_ACCESS_TOKEN} ${INFERNO_FHIR_ENDPOINT} ${INFERNO_EXPECTED_RESULTS_FILE}' < "$TEMPLATE" > "$EXECUTION_YAML_OUT")
 
 # Fail if any INFERNO_ placeholder was left unsubstituted (e.g. a new variable
 # was added to the template but not to the envsubst list above).
@@ -193,11 +196,7 @@ done
 # ── Run the execution script ──────────────────────────────────────────────────
 log "7 Execute Inferno test script"
 echo ""
-echo "  Client IDs in use:"
-echo "    INFERNO_CLIENT_ID           = $INFERNO_CLIENT_ID"
-echo "    INFERNO_GRANULAR1_CLIENT_ID = $INFERNO_GRANULAR1_CLIENT_ID"
-echo "    INFERNO_GRANULAR2_CLIENT_ID = $INFERNO_GRANULAR2_CLIENT_ID"
-echo "    INFERNO_FHIR_ENDPOINT       = $INFERNO_FHIR_ENDPOINT"
+echo "  INFERNO_FHIR_ENDPOINT = $INFERNO_FHIR_ENDPOINT"
 echo ""
 
 # Under `set -e`, a bare failing command would exit before `EXIT_CODE=$?` runs,
@@ -226,7 +225,7 @@ else
 fi
 
 # When no expected results file exists, Inferno writes the full results dump (inputs,
-# requests, messages, OAuth tokens — several MB). The comparison only uses the runnable
+# requests, messages, access tokens — several MB). The comparison only uses the runnable
 # id and result, so strip everything else to keep the committed baseline small and free
 # of secrets.
 if [ -f "$INFERNO_EXPECTED_RESULTS_FILE" ] && jq -e \
@@ -240,8 +239,8 @@ if [ -f "$INFERNO_EXPECTED_RESULTS_FILE" ] && jq -e \
 fi
 
 # Result-only comparison: compare the actual_results file Inferno wrote against the
-# baseline. This ignores message content so URLs and client IDs in messages don't
-# cause false failures.
+# baseline. This ignores message content so URLs in messages don't cause false
+# failures.
 EXIT_CODE=0
 if [ -f "$INFERNO_EXPECTED_RESULTS_FILE" ]; then
   _DIR="$(dirname "$INFERNO_EXPECTED_RESULTS_FILE")"

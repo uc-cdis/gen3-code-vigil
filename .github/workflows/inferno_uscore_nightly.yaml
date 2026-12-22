@@ -6,11 +6,14 @@
 # scripts are used. Ruby is still required as the runtime for the Inferno server
 # itself (an upstream framework dependency, not Gen3 code).
 #
-# Requires three Inferno Fence clients registered in qa-fhir, with their client_ids
-# stored as repository secrets:
-#   QA_FHIR_INFERNO_CLIENT_ID
-#   QA_FHIR_INFERNO_GRANULAR1_CLIENT_ID
-#   QA_FHIR_INFERNO_GRANULAR2_CLIENT_ID
+# gen3-fhir-proxy does not support SMART App Launch, so only the "US Core FHIR API"
+# group runs, with a Gen3 access token. conftest.py creates a one-hour token in each run
+# with Fence's `fence-create token-create` (through kubectl, as gen3_ci's
+# generate_api_keys.sh does), so no long-lived credential is stored. It needs:
+#   - a runner inside CTDS's network (qa-fhir is behind an internal load balancer)
+#     with kubectl access to the qa-fhir-helm namespace;
+#   - the repository variable QA_FHIR_INFERNO_USERNAME: a qa-fhir user who may read
+#     the test patients.
 # Environment setup is documented internally, not in this public repository.
 
 name: Inferno US Core Nightly
@@ -39,6 +42,7 @@ permissions:
 jobs:
   inferno_uscore:
     name: Inferno US Core 6.1.0 (gen3-fhir-proxy @ qa-fhir)
+    # TODO: a runner that can reach qa-fhir and has kubectl access (see header).
     runs-on: ubuntu-latest
     timeout-minutes: 130
 
@@ -80,9 +84,8 @@ jobs:
           US_CORE_TEST_KIT_DIR: ${{ github.workspace }}/us-core-test-kit
           INFERNO_FHIR_ENDPOINT: https://${{ env.QA_FHIR_HOST }}/fhir
           FHIR_CHECK_URL: https://${{ env.QA_FHIR_HOST }}/fhir/metadata
-          INFERNO_CLIENT_ID: ${{ secrets.QA_FHIR_INFERNO_CLIENT_ID }}
-          INFERNO_GRANULAR1_CLIENT_ID: ${{ secrets.QA_FHIR_INFERNO_GRANULAR1_CLIENT_ID }}
-          INFERNO_GRANULAR2_CLIENT_ID: ${{ secrets.QA_FHIR_INFERNO_GRANULAR2_CLIENT_ID }}
+          INFERNO_GEN3_NAMESPACE: qa-fhir-helm
+          INFERNO_GEN3_USERNAME: ${{ vars.QA_FHIR_INFERNO_USERNAME }}
         run: pytest inferno-uscore/tests/ -v --timeout=7200
 
       - name: Upload Inferno results
