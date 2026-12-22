@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import json
 import os
 import re
@@ -23,7 +24,9 @@ OTHER_VALID_USER = "user0_account"
 # `dummy_one` has access to create task tokens, but not to use gen3-workflow
 INVALID_USER = "dummy_one"
 
-S3_FOLDER_NAME = "integration-tests"
+# a timestamp in the S3 keys avoids issues caused by stale S3Files file systems from previous runs
+timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H-%M")
+S3_FOLDER_NAME = f"integration-tests_{timestamp}"
 S3_FILE_NAME = "test-input.txt"
 
 
