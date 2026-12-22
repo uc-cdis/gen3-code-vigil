@@ -89,7 +89,7 @@ class TestTaskToken(object):
     @pytest.mark.skipif(
         # minimum Fence versions with the updated `DEFAULT_TASK_TOKEN_TTL` and
         # `MAX_TASK_TOKEN_TTL` logic
-        gat.service_version_lower_than("fence", "2027.01", "16.2.0"),
+        gat.service_version_lower_than("fence", "2027.02", "16.2.0"),
         reason="Current fence version doesn't have the changes for this test",
     )
     @pytest.mark.parametrize(
