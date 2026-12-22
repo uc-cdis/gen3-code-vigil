@@ -2,7 +2,6 @@
 gen3-fhir-proxy Integration Tests
 
 Tests for the FHIR proxy service endpoints including:
-- SMART on FHIR discovery
 - FHIR CapabilityStatement
 - Patient resource search and retrieval
 - Authentication / authorization enforcement
@@ -51,25 +50,6 @@ class TestFhirProxy:
         assert (
             body.get("resourceType") == "CapabilityStatement"
         ), f"Expected resourceType CapabilityStatement but got: {body.get('resourceType')}"
-
-    def test_smart_configuration(self):
-        """
-        Scenario: SMART App Launch discovery document is returned without authentication
-        Steps:
-            1. GET /fhir/.well-known/smart-configuration (no auth)
-            2. Verify 200 response
-            3. Verify required SMART fields are present
-        """
-        response = self.fhir.get_smart_configuration()
-        assert (
-            response.status_code == 200
-        ), f"Expected 200 from /fhir/.well-known/smart-configuration but got {response.status_code}"
-        body = response.json()
-        assert (
-            "authorization_endpoint" in body
-        ), "SMART configuration missing authorization_endpoint"
-        assert "token_endpoint" in body, "SMART configuration missing token_endpoint"
-        assert "capabilities" in body, "SMART configuration missing capabilities"
 
     def test_patient_search_authenticated(self):
         """

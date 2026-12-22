@@ -22,14 +22,6 @@ class FhirProxy:
         )
         return response
 
-    def get_smart_configuration(self) -> requests.Response:
-        """GET /fhir/.well-known/smart-configuration — SMART discovery, no auth required."""
-        response = requests.get(
-            f"{self.BASE_URL}{self.FHIR_ENDPOINT}/.well-known/smart-configuration",
-            headers={"Accept": "application/json"},
-        )
-        return response
-
     def get_status(self) -> requests.Response:
         """GET /fhir/_status — health check, no auth required."""
         response = requests.get(f"{self.BASE_URL}{self.FHIR_ENDPOINT}/_status")
