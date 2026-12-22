@@ -118,6 +118,7 @@ class TestAuditService:
         "nightly-build" not in pytest.hostname,
         reason="Test is being run on Helm and would run only on nightly-build",
     )
+    @pytest.mark.skip("The test is broken due to 'verify you are human' page is showing up")
     def test_audit_homepage_real_orcid_login_events(self, page: Page):
         """
         Scenario: Perform login using ORCID and validate audit entry
