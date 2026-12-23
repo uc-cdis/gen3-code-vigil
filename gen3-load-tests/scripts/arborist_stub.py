@@ -39,7 +39,10 @@ class ArboristStubHandler(BaseHTTPRequestHandler):
             payload = {"auth": True}
         elif path == "/auth/mapping":
             payload = {
-                "/fhir/Patient": [{"service": "gen3-fhir-proxy", "method": "read"}]
+                "/services/gen3-fhir-proxy": [
+                    {"service": "gen3-fhir-proxy", "method": "read"}
+                ],
+                "/fhir/Patient": [{"service": "gen3-fhir-proxy", "method": "read"}],
             }
         else:
             payload = {}
