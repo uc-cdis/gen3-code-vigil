@@ -13,7 +13,6 @@ Not fixed yet:
 - #73 (job retries must not swallow executor or worker error logs)
 - #75, #81 (useful executor pod events in task logs)
 - #76 (no SYSTEM_ERROR on missing output file)
-- #85 (space in output file name)
 - #86 (list tasks with a tag filter, list all tasks with a user that has extra access)
 - Support large files and long workflows. Includes #83. May need to be a nightly build test if it
   takes too long, but then it won't be tested by the Kind CI used in the Funnel repos.
@@ -321,6 +320,90 @@ class TestGen3WorkflowService(TestGen3Workflow):
             user=VALID_USER,
             expected_status=404,
         )
+
+    @pytest.mark.parametrize(
+        "file_name",
+        [
+            "name with space.txt",
+            "folder with space/file.txt",
+            "plus+sign.txt",
+            "percent%sign.txt",
+            "non-ascii-café.txt",
+            "punctuation (1) !*'.txt",
+        ],
+    )
+    def test_s3_object_key_with_special_characters(self, request, file_name):
+        """
+        Upload, list, get, copy and delete files whose names contain characters that must be
+        escaped in a URL, through the `/s3` endpoint. gen3-workflow re-signs S3 requests, and it
+        must sign the escaped path, otherwise S3 rejects the request with `SignatureDoesNotMatch`.
+
+        Regression test for TES issues:
+        - #85 (space in output file name)
+        """
+        prefix = self.get_unique_s3_prefix_per_test_case(request)
+        object_path = f"{prefix}/{file_name}"
+        input_content = f"contents of '{file_name}'"
+        self.gen3_workflow.put_bucket_object_with_boto3(
+            content=input_content,
+            object_path=object_path,
+            s3_storage_config=self.s3_storage_config,
+            user=VALID_USER,
+            expected_status=200,
+        )
+
+        # List with a prefix that also needs escaping (query parameter instead of path)
+        list_prefix = object_path.rsplit(".", 1)[0]
+        response_contents = self.gen3_workflow.list_bucket_objects_with_boto3(
+            folder_path=list_prefix,
+            s3_storage_config=self.s3_storage_config,
+            user=VALID_USER,
+            expected_status=200,
+        )
+        expected_key = object_path.partition("/")[2]
+        assert [e.get("Key") for e in response_contents] == [
+            expected_key
+        ], f"Expected exactly the key '{expected_key}' when listing '{list_prefix}', but received: {response_contents}"
+
+        response = self.gen3_workflow.get_bucket_object_with_boto3(
+            object_path=object_path,
+            s3_storage_config=self.s3_storage_config,
+            user=VALID_USER,
+            expected_status=200,
+        )
+        assert response["Body"].read().decode("utf-8") == input_content
+
+        # The copy source (`x-amz-copy-source` header) is escaped too
+        copied_object_path = f"{prefix}/copy of {file_name}"
+        self.gen3_workflow._perform_s3_action(
+            "copy",
+            object_path=object_path,
+            dest_object_path=copied_object_path,
+            s3_storage_config=self.s3_storage_config,
+            user=VALID_USER,
+            expected_status=None,
+        )
+        response = self.gen3_workflow.get_bucket_object_with_boto3(
+            object_path=copied_object_path,
+            s3_storage_config=self.s3_storage_config,
+            user=VALID_USER,
+            expected_status=200,
+        )
+        assert response["Body"].read().decode("utf-8") == input_content
+
+        for path in [object_path, copied_object_path]:
+            self.gen3_workflow.delete_bucket_object_with_boto3(
+                object_path=path,
+                s3_storage_config=self.s3_storage_config,
+                user=VALID_USER,
+                expected_status=204,
+            )
+            self.gen3_workflow.get_bucket_object_with_boto3(
+                object_path=path,
+                s3_storage_config=self.s3_storage_config,
+                user=VALID_USER,
+                expected_status=404,
+            )
 
     def test_multipart_upload_and_range_param(self):
         """
@@ -1776,6 +1859,57 @@ class TestGen3WorkflowNextflow(TestGen3Workflow):
             assert (
                 expected_task_outputs[task_category].get("ran") == True
             ), f"Expected to see completed '{task_category}' tasks"
+
+    def test_nextflow_output_file_with_space_in_name(self):
+        """
+        Run a Nextflow workflow whose output file has a space in its name, and publish it with
+        `mode: 'move'`: the output file is uploaded to, downloaded from and deleted from S3
+        through the `/s3` endpoint, with a key that must be escaped in a URL.
+
+        Regression test for TES issues:
+        - #85 (space in output file name)
+        """
+        workflow_dir = "test_data/gen3_workflow/space_in_output_file_name/"
+        shutil.rmtree(f"{workflow_dir}results", ignore_errors=True)
+        workflow_log = self.gen3_workflow.run_nextflow_workflow(
+            workflow_dir=workflow_dir,
+            workflow_script="main.nf",
+            s3_working_directory=self.s3_storage_config.working_directory,
+            s3_region=self.s3_storage_config.bucket_region,
+        )
+        assert (
+            "SignatureDoesNotMatch" not in workflow_log
+        ), f"S3 rejected a request signed by gen3-workflow. Workflow log:\n{workflow_log}"
+
+        completed_tasks = [
+            _nextflow_parse_completed_line(line)
+            for line in workflow_log.splitlines()
+            if "Task completed > TaskHandler" in line
+        ]
+        tasks = _nextflow_parse_completed_tasks(completed_tasks)
+        assert list(tasks) == [
+            "write_file_with_space_in_name"
+        ], f"Expected one completed task, got: {list(tasks)}. Workflow log:\n{workflow_log}"
+        task = tasks["write_file_with_space_in_name"]
+        assert task["status"] == "COMPLETED", f"Task failed: {task}"
+        assert task["exit_code"] == "0", f"Task failed: {task}"
+
+        # Nextflow downloaded the output file from S3...
+        with open(f"{workflow_dir}results/name with space.txt") as f:
+            assert f.read() == "Hello with space\n"
+
+        # ...then deleted it from S3 (`mode: 'move'`), while the task's other files are still there
+        s3_keys = {
+            file["Key"].split("/")[-1]
+            for file in self.gen3_workflow.list_bucket_objects_with_boto3(
+                folder_path=f"{task['workDir']}/",
+                s3_storage_config=self.s3_storage_config,
+                user=VALID_USER,
+            )
+        }
+        assert (
+            ".command.sh" in s3_keys and "name with space.txt" not in s3_keys
+        ), f"Expected the output file to be moved out of the task's working directory in S3, but found: {s3_keys}"
 
     @pytest.mark.parametrize(
         "run_gpu_test",
