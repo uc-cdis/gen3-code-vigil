@@ -1,0 +1,4 @@
+# Transient Inferno run output — actual results and comparisons are regenerated on each run.
+# Only the _expected.json baseline is tracked.
+*_actual_results_*.json
+*_compared_results_*.csv
