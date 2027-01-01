@@ -84,8 +84,10 @@ def _nextflow_parse_completed_line(log_line):
         r"(?P<timestamp>\w{3}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}) .*?"
         r"Task completed > TaskHandler\[.*?"
         r"name: (?P<name>.+); status: (?P<status>-?\w+); "
-        r"exit: (?P<exit_code>-?\d+); "
-        r".*?workDir: (?P<workDirProtocol>.+:\/\/)?(?P<workDir>.+)]"
+        # `-` if the server failed the task without an exit code
+        r"exit: (?P<exit_code>-|\d+); "
+        # not on this line if the error takes more than one
+        r"(?:.*?workDir: (?P<workDirProtocol>.+:\/\/)?(?P<workDir>.+)])?"
     )
 
     match = re.match(log_regex, log_line)
